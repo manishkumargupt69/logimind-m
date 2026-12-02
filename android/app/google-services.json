@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "211824237165",
+    "project_id": "jivonex-df829",
+    "storage_bucket": "jivonex-df829.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:211824237165:android:63e4f2a0bb1e1d706cfd64",
+        "android_client_info": {
+          "package_name": "com.example.transportation"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC5NDbeGv2HvTHAL4oaUTVWeMgdeNywb48"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
