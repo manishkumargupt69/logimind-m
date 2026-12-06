@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/localization/app_translations.dart';
 import '../../../core/utils/local_storage/storage_helper.dart';
 import '../../../routes/app_routes.dart';
 import '../../../core/utils/language_refresh_actions.dart';
 import '../../auth/data/models/login_response.dart';
+import '../../profile/controllers/profile_controller.dart';
 
 class LanguageThemeController extends GetxController {
   var selectedLanguage = 'en'.obs;
@@ -31,51 +33,28 @@ class LanguageThemeController extends GetxController {
     _loadPreferences();
   }
 
-  void _loadPreferences() async {
+  Future<void> reloadLanguages() async {
     final storedLanguages = await StorageHelper.getLanguages();
     if (storedLanguages.isNotEmpty) {
       languages.assignAll(storedLanguages);
     } else {
-      // Fallback to default languages
-      languages.assignAll([
-        LanguageData(
-            code: 'en', name: 'English', nativeName: 'English', isActive: true),
-        LanguageData(
-            code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', isActive: true),
-        LanguageData(
-            code: 'fr', name: 'French', nativeName: 'Français', isActive: true),
-        LanguageData(
-            code: 'de', name: 'German', nativeName: 'Deutsch', isActive: true),
-        LanguageData(
-            code: 'tl',
-            name: 'Tagalog',
-            nativeName: 'Wikang Tagalog',
-            isActive: true),
-        LanguageData(
-            code: 'ms',
-            name: 'Malay',
-            nativeName: 'Bahasa Melayu',
-            isActive: true),
-        LanguageData(
-            code: 'ta', name: 'Tamil', nativeName: 'தமிழ்', isActive: true),
-        LanguageData(
-            code: 'mr', name: 'Marathi', nativeName: 'मराठी', isActive: true),
-        LanguageData(
-            code: 'id',
-            name: 'Indonesian',
-            nativeName: 'Bahasa Indonesia',
-            isActive: true),
-        LanguageData(
-            code: 'ar', name: 'Arabic', nativeName: 'العربية', isActive: true),
-      ]);
+      languages.assignAll(AppTranslations.defaultLanguages);
     }
+  }
+
+  void _loadPreferences() async {
+    await reloadLanguages();
 
     final lang = await StorageHelper.getLanguage();
     if (lang != null) {
-      selectedLanguage.value = lang;
+      selectedLanguage.value = AppTranslations.normalizeCode(lang);
     } else if (languages.isNotEmpty) {
-      // Default to first language if no preference
-      selectedLanguage.value = languages.first.code ?? 'en';
+      selectedLanguage.value = AppTranslations.normalizeCode(languages.first.code);
+    }
+    final loadedUiLabels =
+        await AppTranslations.loadCachedUiLabels(selectedLanguage.value);
+    if (loadedUiLabels) {
+      Get.forceAppUpdate();
     }
 
     final themeStr = await StorageHelper.getThemeMode();
@@ -90,11 +69,17 @@ class LanguageThemeController extends GetxController {
     }
   }
 
-  void setLanguage(String code) async {
-    selectedLanguage.value = code;
-    Get.updateLocale(Locale(code));
-    await StorageHelper.saveLanguage(code);
-    await LanguageRefreshActions.refresh(code);
+  Future<void> setLanguage(String code) async {
+    final shortCode = AppTranslations.normalizeCode(code);
+    AppTranslations.loadLanguageIfNeeded(shortCode);
+    await AppTranslations.loadCachedUiLabels(shortCode);
+    selectedLanguage.value = shortCode;
+    Get.updateLocale(Locale(shortCode));
+    await StorageHelper.saveLanguage(shortCode);
+    if (Get.isRegistered<ProfileController>()) {
+      await Get.find<ProfileController>().loadUserData();
+    }
+    await LanguageRefreshActions.refresh(shortCode);
   }
 
   void setThemeMode(ThemeMode mode) {

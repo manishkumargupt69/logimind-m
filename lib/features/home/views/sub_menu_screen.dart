@@ -106,20 +106,24 @@ class _SubMenuScreenState extends State<SubMenuScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              parentName,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.2,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            Obx(() {
+              final _ = menuController.localizedNames.length;
+              final displayParent = menuController.getDisplayName(widget.parentItem);
+              return Text(
+                displayParent.isNotEmpty ? displayParent : parentName,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.2,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              );
+            }),
             const SizedBox(height: 1),
             Text(
-              '${allSubItems.length} options',
+              'options_count'.trParams({'count': '${allSubItems.length}'}),
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.82),
                 fontSize: 11.5,
@@ -182,7 +186,11 @@ class _SubMenuScreenState extends State<SubMenuScreen> {
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            hintText: 'Search in $parentName...',
+                            hintText: 'search_in_module'.trParams({
+                              'name': menuController.getDisplayName(widget.parentItem).isNotEmpty
+                                  ? menuController.getDisplayName(widget.parentItem)
+                                  : parentName,
+                            }),
                             hintStyle: TextStyle(
                               color: Colors.grey.shade500,
                               fontSize: 12.5,
@@ -218,12 +226,14 @@ class _SubMenuScreenState extends State<SubMenuScreen> {
             child: Padding(
               padding: EdgeInsets.fromLTRB(16, allSubItems.length > 4 ? 6 : 14, 16, 32),
               child: Obx(() {
+                final _ = menuController.localizedNames.length;
                 final query = _searchQuery.value;
                 final filteredItems = query.isEmpty
                     ? allSubItems
                     : allSubItems
                         .where((item) =>
-                            (item.componentName?.toLowerCase() ?? '').contains(query))
+                            (item.componentName?.toLowerCase() ?? '').contains(query) ||
+                            menuController.getDisplayName(item).toLowerCase().contains(query))
                         .toList();
 
                 if (filteredItems.isEmpty) {
@@ -241,8 +251,8 @@ class _SubMenuScreenState extends State<SubMenuScreen> {
                           const SizedBox(height: 12),
                           Text(
                             query.isEmpty
-                                ? 'No sub-menu items found'
-                                : 'No items matching "$query"',
+                                ? 'no_sub_menu_items'.tr
+                                : 'no_items_matching_query'.trParams({'query': query}),
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -290,12 +300,13 @@ class _SubMenuScreenState extends State<SubMenuScreen> {
                     itemBuilder: (context, index) {
                       final item = filteredItems[index];
                       final itemName = item.componentName ?? '';
+                      final displayName = menuController.getDisplayName(item);
                       final itemColor = MenuNavigationHelper.getDynamicColor(itemName, context);
                       final iconData = MenuNavigationHelper.getItemIcon(item, menuController);
                       final hasChildren = item.children != null && item.children!.isNotEmpty;
 
                       return QuickActionTile(
-                        label: itemName.replaceAll('-', ' '),
+                        label: displayName.replaceAll('-', ' '),
                         icon: iconData,
                         color: itemColor,
                         onTap: () {

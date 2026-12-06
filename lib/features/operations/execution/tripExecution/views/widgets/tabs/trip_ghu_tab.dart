@@ -416,8 +416,9 @@ class TripGhuTab extends StatelessWidget {
     }
 
     final hasValidGhuNum = ghuNum != '—' && ghuNum.isNotEmpty && ghuNum != '-';
-    final titleText = hasValidGhuNum ? ghuNum : ghu.displayGhuName;
-    final subtitleText = hasValidGhuNum ? ghu.displayGhuName : ghu.cnNumber;
+    final hasDistinctSerial = hasValidGhuNum && !ghu.displayGhuName.contains(ghuNum);
+    final titleText = hasDistinctSerial ? ghuNum : ghu.displayGhuName;
+    final subtitleText = hasDistinctSerial ? ghu.displayGhuName : ghu.cnNumber;
 
     return CommonItemCard(
       index: ghu.index,
@@ -483,7 +484,7 @@ class TripGhuTab extends StatelessWidget {
             icon: Icons.warning_amber_rounded,
             backgroundColor: const Color(0xFFFEF3C7),
             iconColor: const Color(0xFFD97706),
-            onTap: () => onOpenDepsDialog(ghu.consignment, packageNumber: ghu.displayGhuNumber),
+            onTap: () => onOpenDepsDialog(ghu.consignment, packageNumber: ghu.displayGhuNumber.isNotEmpty ? ghu.displayGhuNumber : null),
           ),
       ],
       bodyPadding: const EdgeInsets.all(12),

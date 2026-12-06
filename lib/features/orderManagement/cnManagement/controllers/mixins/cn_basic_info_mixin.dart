@@ -693,10 +693,21 @@ mixin CnBasicInfoMixin on GetxController {
     rddDate.value = cnDateOnly(parseServerDateTime(data['rdd']));
     eddDate.value = cnDateOnly(parseServerDateTime(data['edd']));
 
-    final needPickup = data['needPickup'];
-    if (needPickup is bool) dropByConsignor.value = !needPickup;
+    if (data.containsKey('dropByConsignor') && data['dropByConsignor'] != null) {
+      final val = data['dropByConsignor'];
+      dropByConsignor.value = val == true || val == 'true' || val == 1;
+    } else {
+      final needPickup = data['needPickup'];
+      if (needPickup is bool) {
+        dropByConsignor.value = !needPickup;
+      } else if (needPickup != null) {
+        dropByConsignor.value = needPickup != true && needPickup != 'true' && needPickup != 1;
+      }
+    }
     final pickupByConsignee = data['pickupByConsignee'];
-    if (pickupByConsignee is bool) consigneePickup.value = pickupByConsignee;
+    if (pickupByConsignee != null) {
+      consigneePickup.value = pickupByConsignee == true || pickupByConsignee == 'true' || pickupByConsignee == 1;
+    }
 
     final loadWeight = data['loadWeight'];
     if (loadWeight != null) loadWeightController.text = loadWeight.toString();
@@ -1570,6 +1581,12 @@ mixin CnBasicInfoMixin on GetxController {
         final data = response['data'];
         if (data is Map) {
           final list = data['data'];
+          if (list is! List || list.isEmpty) {
+            SnackbarHelper.showWarning(
+              'No service network found for the selected route and service.',
+              title: 'No Service Network Data',
+            );
+          }
           if (list is List && list.isNotEmpty) {
             serviceNetworkResponse.value = Map<String, dynamic>.from(list.first as Map);
             recalculateEddAndRdd();
@@ -1580,6 +1597,10 @@ mixin CnBasicInfoMixin on GetxController {
       serviceNetworkResponse.value = null;
     } catch (e) {
       log('Error fetching service network: $e');
+      SnackbarHelper.showError(
+        'Failed to fetch service network: $e',
+        title: 'Service Network Error',
+      );
       serviceNetworkResponse.value = null;
     } finally {
       isFetchingServiceNetwork.value = false;

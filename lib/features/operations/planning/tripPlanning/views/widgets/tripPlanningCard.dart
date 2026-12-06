@@ -205,6 +205,17 @@ class TripPlanningCard extends StatelessWidget {
                     ),
                   ),
                   const PopupMenuItem(
+                    value: 'allocate',
+                    height: 38,
+                    child: Row(
+                      children: [
+                        Icon(Icons.account_tree_outlined, size: 16, color: Color(0xFF4F46E5)),
+                        SizedBox(width: 8),
+                        Text('Resource Allocation', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
                     value: 'bid',
                     height: 38,
                     child: Row(
@@ -227,17 +238,6 @@ class TripPlanningCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                  const PopupMenuItem(
-                    value: 'allocate',
-                    height: 38,
-                    child: Row(
-                      children: [
-                        Icon(Icons.account_tree_outlined, size: 16, color: Color(0xFF4F46E5)),
-                        SizedBox(width: 8),
-                        Text('Resource Allocation', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                  ),
                   const PopupMenuItem(
                     value: 'start',
                     height: 38,

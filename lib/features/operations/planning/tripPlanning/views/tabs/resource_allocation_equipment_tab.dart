@@ -327,9 +327,10 @@ class _ResourceAllocationEquipmentTabState extends State<ResourceAllocationEquip
                                 tempEntry.itemCode = code;
                                 itemCodeController.text = code;
 
-                                final serialsList = vendorEquip['serials'] as List<dynamic>? ?? [];
-                                tempEntry.quantity = serialsList.length;
-                                quantityController.text = serialsList.length.toString();
+                                if (tempEntry.quantity == null || tempEntry.quantity == 0) {
+                                  tempEntry.quantity = 1;
+                                  quantityController.text = '1';
+                                }
                               }
                               showItemError = false;
                             });
@@ -369,10 +370,11 @@ class _ResourceAllocationEquipmentTabState extends State<ResourceAllocationEquip
                             });
                             if (widget.selectedOwnership == 'Own' && val != null) {
                               _fetchOwnInventorySerials(val).then((_) {
-                                final serials = _equipmentOwnSerialsMap[val] ?? [];
                                 setDialogState(() {
-                                  tempEntry.quantity = serials.length;
-                                  quantityController.text = serials.length.toString();
+                                  if (tempEntry.quantity == null || tempEntry.quantity == 0) {
+                                    tempEntry.quantity = 1;
+                                    quantityController.text = '1';
+                                  }
                                 });
                               });
                             }
@@ -390,10 +392,11 @@ class _ResourceAllocationEquipmentTabState extends State<ResourceAllocationEquip
                             final val = item['id']?.toString();
                             if (widget.selectedOwnership == 'Own' && val != null) {
                               _fetchOwnInventorySerials(val).then((_) {
-                                final serials = _equipmentOwnSerialsMap[val] ?? [];
                                 setDialogState(() {
-                                  tempEntry.quantity = serials.length;
-                                  quantityController.text = serials.length.toString();
+                                  if (tempEntry.quantity == null || tempEntry.quantity == 0) {
+                                    tempEntry.quantity = 1;
+                                    quantityController.text = '1';
+                                  }
                                 });
                               });
                             }
@@ -650,195 +653,152 @@ class _ResourceAllocationEquipmentTabState extends State<ResourceAllocationEquip
           builder: (context, setDetailsState) {
             final filledCount = tempDetails.where((d) => d.serialNumber != null).length;
 
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              titlePadding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              actionsPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              title: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
+            return CommonFormDialog(
+              title: 'Equipment Details',
+              badgeText: 'Max: ${entry.quantity ?? 0}',
+              showCloseIcon: true,
+              onClose: () => Navigator.pop(context),
+              showCloseButton: true,
+              closeButtonText: 'Cancel',
+              onCloseButton: () => Navigator.pop(context),
+              showSaveButton: false,
+              showSaveAndCloseButton: true,
+              saveAndCloseButtonText: 'Done',
+              onSaveAndClose: () {
+                bool hasError = false;
+                for (var d in tempDetails) {
+                  if (d.serialNumber == null) {
+                    hasError = true;
+                  }
+                }
+                if (hasError) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Please select Serial Numbers for all slots')),
+                  );
+                  return;
+                }
+
+                setState(() {
+                  entry.details = tempDetails;
+                });
+                widget.onEntriesChanged();
+                Navigator.pop(context);
+              },
+              children: [
+                const SizedBox(height: 6),
+                Text(
+                  '$filledCount slot(s) pre-filled - fill details below.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.green.shade800,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...List.generate(tempDetails.length, (rowIndex) {
+                  final detail = tempDetails[rowIndex];
+                  final nameCtrl = TextEditingController(text: detail.operatorName ?? '');
+                  final contactCtrl = TextEditingController(text: detail.operatorContact ?? '');
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Equipment Details',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '# ${rowIndex + 1}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: Colors.orange.shade800,
+                              ),
+                            ),
+                            if (detail.serialNumber != null)
+                              IconButton(
+                                onPressed: () {
+                                  setDetailsState(() {
+                                    detail.serialId = null;
+                                    detail.serialNumber = null;
+                                    detail.operatorName = null;
+                                    detail.operatorContact = null;
+                                  });
+                                },
+                                icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
+                                constraints: const BoxConstraints(),
+                                padding: EdgeInsets.zero,
+                              ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Add up to ${entry.quantity ?? 0} detail(s) for this row',
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                        const SizedBox(height: 10),
+
+                        // SERIAL NUMBER *
+                        SearchableDropdown<String>(
+                          label: 'Serial Number *',
+                          hint: 'Select Serial No.',
+                          value: detail.serialNumber,
+                          items: serialNumbers
+                              .map((s) => SearchableDropdownItem<String>(value: s, label: s))
+                              .toList(),
+                          onChanged: (val) {
+                            setDetailsState(() {
+                              detail.serialNumber = val;
+                              if (widget.selectedOwnership == 'Dedicated') {
+                                final vendorEquip = _selectedEquipmentVendorEquipmentsData.firstWhere(
+                                  (e) {
+                                    final equip = e['equipment'] as Map?;
+                                    return equip != null && equip['id']?.toString() == entry.itemId;
+                                  },
+                                  orElse: () => null,
+                                );
+                                final List<dynamic> serialsList =
+                                    vendorEquip != null ? (vendorEquip['serials'] as List<dynamic>? ?? []) : [];
+                                final match = serialsList.firstWhere(
+                                  (s) => s['serialNumber']?.toString() == val,
+                                  orElse: () => null,
+                                );
+                                detail.serialId = match != null ? match['id']?.toString() : null;
+                              } else {
+                                detail.serialId = val;
+                              }
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 12),
+
+                        // OPERATOR NAME
+                        CustomTextField(
+                          label: 'Operator Name',
+                          hintText: 'Enter operator name',
+                          controller: nameCtrl,
+                          onChanged: (val) {
+                            detail.operatorName = val;
+                          },
+                        ),
+                        const SizedBox(height: 12),
+
+                        // OPERATOR CONTACT
+                        CustomTextField(
+                          label: 'Operator Contact',
+                          hintText: 'Enter contact number',
+                          keyboardType: TextInputType.phone,
+                          controller: contactCtrl,
+                          onChanged: (val) {
+                            detail.operatorContact = val;
+                          },
                         ),
                       ],
                     ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, size: 20),
-                    constraints: const BoxConstraints(),
-                    padding: EdgeInsets.zero,
-                  ),
-                ],
-              ),
-              content: SizedBox(
-                width: MediaQuery.of(context).size.width * 0.95,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.of(context).size.height * 0.65,
-                  ),
-                  child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 6),
-                      Text(
-                        '$filledCount slot(s) pre-filled — fill details below.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.green.shade800,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ...List.generate(tempDetails.length, (rowIndex) {
-                        final detail = tempDetails[rowIndex];
-                        final nameCtrl = TextEditingController(text: detail.operatorName ?? '');
-                        final contactCtrl = TextEditingController(text: detail.operatorContact ?? '');
-
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 16),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade50,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.grey.shade200),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    '# ${rowIndex + 1}',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                      color: Colors.orange.shade800,
-                                    ),
-                                  ),
-                                  if (detail.serialNumber != null)
-                                    IconButton(
-                                      onPressed: () {
-                                        setDetailsState(() {
-                                          detail.serialId = null;
-                                          detail.serialNumber = null;
-                                          detail.operatorName = null;
-                                          detail.operatorContact = null;
-                                        });
-                                      },
-                                      icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
-                                      constraints: const BoxConstraints(),
-                                      padding: EdgeInsets.zero,
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-
-                              // SERIAL NUMBER *
-                              CustomDropdownField(
-                                label: 'Serial Number *',
-                                hintText: 'Select Serial No.',
-                                value: detail.serialNumber,
-                                items: serialNumbers,
-                                onChanged: (val) {
-                                  setDetailsState(() {
-                                    detail.serialNumber = val;
-                                    if (widget.selectedOwnership == 'Dedicated') {
-                                      final vendorEquip = _selectedEquipmentVendorEquipmentsData.firstWhere(
-                                        (e) {
-                                          final equip = e['equipment'] as Map?;
-                                          return equip != null && equip['id']?.toString() == entry.itemId;
-                                        },
-                                        orElse: () => null,
-                                      );
-                                      final List<dynamic> serialsList =
-                                          vendorEquip != null ? (vendorEquip['serials'] as List<dynamic>? ?? []) : [];
-                                      final match = serialsList.firstWhere(
-                                        (s) => s['serialNumber']?.toString() == val,
-                                        orElse: () => null,
-                                      );
-                                      detail.serialId = match != null ? match['id']?.toString() : null;
-                                    } else {
-                                      detail.serialId = val;
-                                    }
-                                  });
-                                },
-                              ),
-                              const SizedBox(height: 12),
-
-                              // OPERATOR NAME
-                              CustomTextField(
-                                label: 'Operator Name',
-                                hintText: 'Enter operator name',
-                                controller: nameCtrl,
-                                onChanged: (val) {
-                                  detail.operatorName = val;
-                                },
-                              ),
-                              const SizedBox(height: 12),
-
-                              // OPERATOR CONTACT
-                              CustomTextField(
-                                label: 'Operator Contact',
-                                hintText: 'Enter contact number',
-                                controller: contactCtrl,
-                                onChanged: (val) {
-                                  detail.operatorContact = val;
-                                },
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-              ),
-              ),
-              actions: [
-                OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    bool hasError = false;
-                    for (var d in tempDetails) {
-                      if (d.serialNumber == null) {
-                        hasError = true;
-                      }
-                    }
-                    if (hasError) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Please select Serial Numbers for all slots')),
-                      );
-                      return;
-                    }
-
-                    setState(() {
-                      entry.details = tempDetails;
-                    });
-                    widget.onEntriesChanged();
-                    Navigator.pop(context);
-                  },
-                  child: const Text('Done'),
-                ),
+                  );
+                }),
               ],
             );
           },
@@ -846,7 +806,6 @@ class _ResourceAllocationEquipmentTabState extends State<ResourceAllocationEquip
       },
     );
   }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);

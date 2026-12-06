@@ -43,7 +43,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
 
     showCommonFormDialog(
       context: context,
-      title: 'Vehicle & Trip Details',
+      title: 'orm.vehicleAndTripDetails'.tr,
       barrierDismissible: true,
       showFooter: false,
       contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -94,23 +94,23 @@ class OrmFormScreen extends GetView<OrmFormController> {
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              buildDetailRow('Trip Sheet No.', controller.tripsheetNoCtrl.text),
+              buildDetailRow('label.tripsheetNo'.tr, controller.tripsheetNoCtrl.text),
               const Divider(),
-              buildDetailRow('Trip', controller.tripNoCtrl.text),
+              buildDetailRow('label.trip'.tr, controller.tripNoCtrl.text),
               const Divider(),
-              buildDetailRow('Trip Status', controller.tripStatusCtrl.text),
+              buildDetailRow('label.tripStatus'.tr, controller.tripStatusCtrl.text),
               const Divider(),
-              buildDetailRow('Driver Name', controller.driverNameCtrl.text),
+              buildDetailRow('label.driverName'.tr, controller.driverNameCtrl.text),
               const Divider(),
-              buildDetailRow('Driver Mobile', controller.driverMobileCtrl.text),
+              buildDetailRow('label.driverMobile'.tr, controller.driverMobileCtrl.text),
               const Divider(),
-              buildDetailRow('Fleet Traffic', controller.fleetTrafficCtrl.text),
-              const Divider(),
-              buildDetailRow(
-                  'Fleet Supervisor', controller.fleetSupervisorCtrl.text),
+              buildDetailRow('label.fleetTraffic'.tr, controller.fleetTrafficCtrl.text),
               const Divider(),
               buildDetailRow(
-                  'Current GPS Location', controller.gpsLocationCtrl.text),
+                  'label.fleetSupervisor'.tr, controller.fleetSupervisorCtrl.text),
+              const Divider(),
+              buildDetailRow(
+                  'label.currentGPSLocation'.tr, controller.gpsLocationCtrl.text),
             ],
           );
         },
@@ -141,16 +141,16 @@ class OrmFormScreen extends GetView<OrmFormController> {
                   : [];
 
           return CommonFormDialog(
-            title: isEdit ? 'Edit Document' : 'Upload Document',
+            title: isEdit ? 'orm.editDocument'.tr : 'buttons.uploadDocument'.tr,
             badgeText: '$count Added',
             onClose: () {
               controller.clearDocumentForm();
               Navigator.of(dialogContext).pop();
             },
             showCloseButton: true,
-            closeButtonText: 'Close',
+            closeButtonText: 'buttons.close'.tr,
             showSaveButton: true,
-            saveButtonText: 'Save',
+            saveButtonText: 'buttons.save'.tr,
             onSave: () {
               if (!controller.validateDocumentForm(existingFiles)) return;
               controller.addDocument();
@@ -166,7 +166,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
               );
             },
             showSaveAndCloseButton: true,
-            saveAndCloseButtonText: 'Save & Close',
+            saveAndCloseButtonText: 'orm.saveAndClose'.tr,
             onSaveAndClose: () {
               if (!controller.validateDocumentForm(existingFiles)) return;
               controller.addDocument();
@@ -407,16 +407,16 @@ class OrmFormScreen extends GetView<OrmFormController> {
           final count = controller.addedParts.length;
 
           return CommonFormDialog(
-            title: isEditPart ? 'Edit Part Detail' : 'Add Part Detail',
+            title: isEditPart ? 'orm.editPartDetail'.tr : 'orm.addPartDetail'.tr,
             badgeText: '$count Added',
             onClose: () {
               controller.cancelEditPart();
               Navigator.of(dialogContext).pop();
             },
             showCloseButton: true,
-            closeButtonText: isEditPart ? 'Cancel' : 'Close',
+            closeButtonText: isEditPart ? 'buttons.cancel'.tr : 'buttons.close'.tr,
             showSaveButton: true,
-            saveButtonText: 'Save',
+            saveButtonText: 'buttons.save'.tr,
             onSave: () {
               if (!controller.validatePartForm()) return;
               controller.addPartToTable();
@@ -459,9 +459,11 @@ class OrmFormScreen extends GetView<OrmFormController> {
                 value: controller.partSourceType.value.isEmpty
                     ? 'STORE'
                     : controller.partSourceType.value,
-                items: const [
-                  SearchableDropdownItem(value: 'STORE', label: 'Store'),
-                  SearchableDropdownItem(value: 'MARKET', label: 'Market'),
+                items: [
+                  SearchableDropdownItem(
+                      value: 'STORE', label: 'label.store'.tr),
+                  SearchableDropdownItem(
+                      value: 'MARKET', label: 'label.market'.tr),
                 ],
                 onChanged: (val) {
                   if (val != null && val.isNotEmpty) {
@@ -977,7 +979,8 @@ class OrmFormScreen extends GetView<OrmFormController> {
       appBar: AppBar(
         title: Obx(() {
           final isEdit = controller.isEditMode;
-          return Text(isEdit ? 'Edit ORM Record' : 'Create ORM Record');
+          return Text(
+              isEdit ? 'orm.editRecord'.tr : 'orm.createRecord'.tr);
         }),
         centerTitle: true,
         leading: IconButton(
@@ -1018,7 +1021,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                                     ? LazyMockupSearchableDropdown<String>(
                                         key: const ValueKey(
                                             'tripsheet_vehicle_dropdown'),
-                                        label: 'Vehicle *',
+                                        label: '${'label.vehicle'.tr} *',
                                         hint: 'Select Vehicle',
                                         value: controller.selectedTripSheetId
                                                 .value.isEmpty
@@ -1068,7 +1071,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                                     : LazyMockupSearchableDropdown<String>(
                                         key: const ValueKey(
                                             'vehicle_search_dropdown'),
-                                        label: 'Vehicle *',
+                                        label: '${'label.vehicle'.tr} *',
                                         hint: 'Select Vehicle',
                                         value: controller
                                                 .selectedVehicleId.value.isEmpty
@@ -1145,7 +1148,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
 
                         // Maintenance Supervisor Selector
                         Obx(() => LazyMockupSearchableDropdown<String>(
-                              label: 'Maintenance Supervisor *',
+                              label: '${'label.maintenanceSupervisor'.tr} *',
                               hint: 'Select Maintenance Supervisor',
                               value:
                                   controller.selectedSupervisorId.value.isEmpty
@@ -1184,7 +1187,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                           children: [
                             Expanded(
                               child: CustomTextField(
-                                label: 'ORM Date',
+                                label: 'label.ORMDate'.tr,
                                 isRequired: true,
                                 readOnly: true,
                                 onTap: () =>
@@ -1199,7 +1202,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Obx(() => SearchableDropdown<String>(
-                                    label: 'ORM Type *',
+                                    label: '${'label.ORMType'.tr} *',
                                     hint: 'Select ORM Type',
                                     value: controller
                                             .selectedOrmTypeId.value.isEmpty
@@ -1227,7 +1230,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                           children: [
                             Expanded(
                               child: Obx(() => SearchableDropdown<String>(
-                                    label: 'ORM Nature *',
+                                    label: '${'label.ORMNature'.tr} *',
                                     hint: 'Select ORM Nature',
                                     value: controller
                                             .selectedOrmNatureId.value.isEmpty
@@ -1249,14 +1252,16 @@ class OrmFormScreen extends GetView<OrmFormController> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Obx(() => SearchableDropdown<String>(
-                                    label: 'Work Group *',
-                                    hint: 'Select Work Group',
+                                    label: '${'label.itemSubGroup'.tr} *',
+                                    hint: 'Select Item Sub Group',
                                     value: controller
                                             .selectedWorkGroupId.value.isEmpty
                                         ? null
                                         : controller.selectedWorkGroupId.value,
                                     items: controller.workGroups.map((wg) {
-                                      final label = wg['itemWorkSubGroup']
+                                      final label = wg['nameCode']?.toString() ??
+                                          wg['itemSubGroupName']?.toString() ??
+                                          wg['itemWorkSubGroup']
                                                   ?['codeValue']
                                               ?.toString() ??
                                           '';
@@ -1284,7 +1289,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               SearchableDropdown<String>(
-                                label: 'Work Item',
+                                label: 'label.workItem'.tr,
                                 hint: 'Select Work Item',
                                 value:
                                     controller.selectedWorkItemId.value.isEmpty
@@ -1317,7 +1322,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                         CompositedTransformTarget(
                           link: controller.locationLayerLink,
                           child: CustomTextField(
-                            label: 'ORM Place',
+                            label: 'label.ORMPlace'.tr,
                             controller: controller.ormPlaceCtrl,
                             onChanged: (val) =>
                                 controller.onLocationQueryChanged(val),
@@ -1330,7 +1335,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
 
                         // Nearest City Selector
                         Obx(() => LazyMockupSearchableDropdown<String>(
-                              label: 'Nearest City',
+                              label: 'label.nearestCity'.tr,
                               hint: 'Select Nearest City',
                               value:
                                   controller.selectedNearestCityId.value.isEmpty
@@ -1381,7 +1386,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                                   children: [
                                     Expanded(
                                       child: CustomTextField(
-                                        label: 'Nearest Branch',
+                                        label: 'label.nearestBranch'.tr,
                                         controller: controller.nearestBranchCtrl,
                                         readOnly: true,
                                         hintText: '-',
@@ -1390,14 +1395,14 @@ class OrmFormScreen extends GetView<OrmFormController> {
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: CustomTextField(
-                                        label: 'Requested Amount',
+                                        label: 'label.requestedAmount'.tr,
                                         isRequired: true,
        
                                         controller: controller.approxAmountCtrl,
                                         keyboardType:
                                             const TextInputType.numberWithOptions(
                                                 decimal: true),
-                                        hintText: 'Approx Amount',
+                                        hintText: 'placeholder.approxAmount'.tr,
                                       ),
                                     ),
                                   ],
@@ -1410,14 +1415,14 @@ class OrmFormScreen extends GetView<OrmFormController> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 CustomTextField(
-                                  label: 'Requested Amount',
+                                  label: 'label.requestedAmount'.tr,
                                   isRequired: true,
  
                                   controller: controller.approxAmountCtrl,
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
                                           decimal: true),
-                                  hintText: 'Approx Amount',
+                                  hintText: 'placeholder.approxAmount'.tr,
                                 ),
                                 const SizedBox(height: 16),
                               ],
@@ -1434,7 +1439,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
 
                           final paidByDriverBox = _buildBooleanRadioBox(
                             theme,
-                            label: 'PAID BY DRIVER',
+                            label: 'orm.paidByDriver'.tr,
                             currentValue: isPaidByDriver,
                             onChanged: controller.setPaidByDriver,
                           );
@@ -1450,7 +1455,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: CustomTextField(
-                                        label: 'Amount Paid',
+                                        label: 'label.amountPaid'.tr,
                                         isRequired: true,
                                         onChanged:
                                             controller.validatePaidAmount,
@@ -1485,7 +1490,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                                   Expanded(
                                     child: _buildBooleanRadioBox(
                                       theme,
-                                      label: 'VENDOR REGISTERED',
+                                      label: 'orm.vendorRegistered'.tr,
                                       currentValue: isVendorReg,
                                        onChanged: controller.setVendorRegistered,
                                     ),
@@ -1507,7 +1512,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               LazyMockupSearchableDropdown<String>(
-                                label: 'Vendor',
+                                label: 'label.vendor'.tr,
                                 hint: 'Select Vendor',
                                 isRequired: true,
                                 value: controller
@@ -1559,7 +1564,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                                 children: [
                                   Expanded(
                                     child: CustomTextField(
-                                      label: 'Vendor Name',
+                                      label: 'label.vendorName'.tr,
                                       isRequired: true,
      
                                       controller: controller.vendorNameCtrl,
@@ -1569,7 +1574,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: CustomTextField(
-                                      label: 'Vendor Address',
+                                      label: 'label.vendorAddress'.tr,
                                       isRequired: true,
      
                                       controller: controller.vendorAddressCtrl,
@@ -1584,7 +1589,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                                 children: [
                                   Expanded(
                                     child: CustomTextField(
-                                      label: 'Vendor Contact No',
+                                      label: 'label.vendorContactNo'.tr,
                                       isRequired: true,
      
                                       controller:
@@ -1606,7 +1611,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: CustomTextField(
-                                      label: 'Vendor Email',
+                                      label: 'label.vendorEmail'.tr,
                                       isRequired: false,
                                       controller: controller.vendorEmailCtrl,
                                       keyboardType: TextInputType.emailAddress,
@@ -1632,7 +1637,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               CustomTextField(
-                                label: 'Amount Paid',
+                                label: 'label.amountPaid'.tr,
                                         isRequired: true,
                                         onChanged:
                                             controller.validatePaidAmount,
@@ -1651,35 +1656,35 @@ class OrmFormScreen extends GetView<OrmFormController> {
 
                         // SECTION 3: Remarks & Comments
                         CustomTextField(
-                          label: 'Driver Comments',
+                          label: 'label.driverComments'.tr,
                           controller: controller.driverCommentsCtrl,
                           maxLines: 2,
-                          hintText: 'Driver Comments',
+                          hintText: 'label.driverComments'.tr,
                         ),
                         const SizedBox(height: 16),
 
                         CustomTextField(
-                          label: 'Fleet Supervisor Remarks',
+                          label: 'label.fleetSupervisorRemarks'.tr,
                           controller: controller.fleetSupervisorRemarksCtrl,
                           maxLines: 2,
-                          hintText: 'Fleet Supervisor Remarks',
+                          hintText: 'label.fleetSupervisorRemarks'.tr,
                         ),
                         const SizedBox(height: 16),
 
                         CustomTextField(
-                          label: 'Maintenance Supervisor Remarks',
+                          label: 'label.maintenanceSupervisorRemarks'.tr,
                           controller:
                               controller.maintenanceSupervisorRemarksCtrl,
                           maxLines: 2,
-                          hintText: 'Maintenance Supervisor Remarks',
+                          hintText: 'label.maintenanceSupervisorRemarks'.tr,
                         ),
                         const SizedBox(height: 16),
 
                         CustomTextField(
-                          label: 'Remarks',
+                          label: 'label.remarks'.tr,
                           controller: controller.remarksCtrl,
                           maxLines: 3,
-                          hintText: 'Remarks',
+                          hintText: 'label.remarks'.tr,
                         ),
 
                         // SECTION 4: Attachments
@@ -1688,7 +1693,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Obx(() => Text(
-                                  'ATTACHMENTS (${controller.uploadedAttachments.length})',
+                                  '${'label.attachments'.tr.toUpperCase()} (${controller.uploadedAttachments.length})',
                                   style: TextStyle(
                                     color: colorScheme.primary,
                                     fontSize: 11,
@@ -1703,9 +1708,9 @@ class OrmFormScreen extends GetView<OrmFormController> {
                                 _showDocumentFormDialog(context);
                               },
                               icon: const Icon(Icons.add, size: 12),
-                              label: const Text(
-                                'Add Document',
-                                style: TextStyle(
+                              label: Text(
+                                'orm.addDocument'.tr,
+                                style: const TextStyle(
                                     fontWeight: FontWeight.bold, fontSize: 11),
                               ),
                               style: ElevatedButton.styleFrom(
@@ -1939,7 +1944,7 @@ class OrmFormScreen extends GetView<OrmFormController> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Obx(() => Text(
-                                  'PARTS LIST (${controller.addedParts.length})',
+                                  '${'orm.partsList'.tr.toUpperCase()} (${controller.addedParts.length})',
                                   style: TextStyle(
                                     color: colorScheme.primary,
                                     fontSize: 11,
@@ -1953,9 +1958,9 @@ class OrmFormScreen extends GetView<OrmFormController> {
                                 _showPartFormDialog(context);
                               },
                               icon: const Icon(Icons.add, size: 12),
-                              label: const Text(
-                                'Add Part',
-                                style: TextStyle(
+                              label: Text(
+                                'orm.addPart'.tr,
+                                style: const TextStyle(
                                     fontWeight: FontWeight.bold, fontSize: 11),
                               ),
                               style: ElevatedButton.styleFrom(
@@ -2448,7 +2453,9 @@ class OrmFormScreen extends GetView<OrmFormController> {
                     onSave: busy
                         ? null
                         : () => controller.submit(submitFlag: false),
-                    saveLabel: controller.isEditMode ? 'Update' : 'Save',
+                    saveLabel: controller.isEditMode
+                        ? 'buttons.update'.tr
+                        : 'buttons.save'.tr,
                     isSaving: controller.isSaving.value,
                     showSave: true,
                     onSubmit:

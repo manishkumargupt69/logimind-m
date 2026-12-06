@@ -10,6 +10,7 @@ import '../views/booking_request_details_screen.dart';
 import 'booking_cn_list_dialog.dart';
 import 'booking_trip_list_dialog.dart';
 import 'booking_execution_plan_dialog.dart';
+import 'booking_pod_list_dialog.dart';
 
 class BookingCard extends StatelessWidget {
   final BookingRequestModel booking;
@@ -107,6 +108,8 @@ class BookingCard extends StatelessWidget {
                   showTripListDialog(context, booking);
                 } else if (value == 'execution_plan') {
                   showExecutionPlanDialog(context, booking);
+                } else if (value == 'pod') {
+                  showPodListDialog(context, booking);
                 } else if (value == 'edit') {
                   if (id.isNotEmpty) {
                     Get.to(
@@ -246,6 +249,25 @@ class BookingCard extends StatelessWidget {
                         SizedBox(width: 8),
                         Text(
                           'Execution Plan',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (id.isNotEmpty)
+                  const PopupMenuItem<String>(
+                    value: 'pod',
+                    height: 38,
+                    child: Row(
+                      children: [
+                        Icon(Icons.assignment_turned_in_outlined, size: 16, color: Color(0xFF8B5CF6)),
+                        SizedBox(width: 8),
+                        Text(
+                          'POD',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,

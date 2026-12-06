@@ -154,8 +154,9 @@ class _OrmDetailsScreenState extends State<OrmDetailsScreen> {
     final dynamic args = Get.arguments;
 
     OrmRecord? effectiveRecord = widget.ormRecord;
-    String effectiveTitle = widget.appBarTitle ?? 'ORM Details';
-    String effectiveCategory = widget.category ?? 'ON-ROAD MAINTENANCE';
+    String effectiveTitle = widget.appBarTitle ?? 'group.ormDetails'.tr;
+    String effectiveCategory =
+        widget.category ?? 'label.onRoadMaintenance'.tr.toUpperCase();
 
     if (args is OrmRecord) {
       effectiveRecord = args;
@@ -176,7 +177,7 @@ class _OrmDetailsScreenState extends State<OrmDetailsScreen> {
     if (effectiveRecord == null) {
       return Scaffold(
         appBar: AppBar(title: Text(effectiveTitle)),
-        body: const Center(child: Text('No ORM details available.')),
+        body: Center(child: Text('orm.noDetailsAvailable'.tr)),
       );
     }
 
@@ -201,7 +202,7 @@ class _OrmDetailsScreenState extends State<OrmDetailsScreen> {
         onPressed: () => _openChat(record, vehicleNo),
         backgroundColor: const Color(0xFFF59E0B),
         elevation: 4,
-        tooltip: 'ORM Remarks & Chat',
+        tooltip: 'orm.chatRemarks'.tr,
         child: const Icon(
           Icons.chat_bubble_rounded,
           color: Colors.white,
@@ -241,19 +242,21 @@ class _OrmDetailsScreenState extends State<OrmDetailsScreen> {
           cards: [
             OrmMetricCard(
               icon: Icons.directions_car_outlined,
-              label: 'Vehicle',
+              label: 'label.vehicle'.tr,
               value: vehicleNo,
-              subtitle: record.workGroup?.itemWorkSubGroup?.codeValue,
+              subtitle: record.workGroup?.nameCode ??
+                  record.workGroup?.itemGroupName ??
+                  record.workGroup?.itemWorkSubGroup?.codeValue,
             ),
             OrmMetricCard(
               icon: Icons.build_circle_outlined,
-              label: 'Nature',
+              label: 'label.nature'.tr,
               value: record.ormNature?.codeValue ?? '—',
               subtitle: record.ormType?.codeValue ?? 'General',
             ),
             OrmMetricCard(
               icon: Icons.location_on_outlined,
-              label: 'ORM Place',
+              label: 'label.ORMPlace'.tr,
               value: record.ormPlace ?? '—',
               subtitle: (record.gpsLocation != null && record.gpsLocation != '-')
                   ? 'GPS: ${record.gpsLocation}'
@@ -261,11 +264,11 @@ class _OrmDetailsScreenState extends State<OrmDetailsScreen> {
             ),
             OrmMetricCard(
               icon: Icons.payments_outlined,
-              label: 'Approx Amount',
+              label: 'placeholder.approxAmount'.tr,
               value: '₹${currencyFmt.format(record.approxAmount)}',
               subtitle: record.approvedAmount > 0
-                  ? 'Approved: ₹${currencyFmt.format(record.approvedAmount)}'
-                  : 'Approval Pending',
+                  ? '${'label.approvedAmount'.tr}: ₹${currencyFmt.format(record.approvedAmount)}'
+                  : 'orm.approvalPending'.tr,
             ),
           ],
         ),
@@ -273,37 +276,40 @@ class _OrmDetailsScreenState extends State<OrmDetailsScreen> {
 
         // 3. Route & Work Info Card
         OrmSectionCard(
-          title: 'Route & Work Info',
+          title: 'orm.routeAndWorkInfo'.tr,
           child: Column(
             children: [
               OrmDetailRow(
-                label: 'Vehicle Number',
+                label: 'label.vehicleNumber'.tr,
                 value: vehicleNo,
                 icon: Icons.directions_car_outlined,
                 isHighlighted: true,
               ),
               OrmDetailRow(
-                label: 'ORM Type',
+                label: 'label.ORMType'.tr,
                 value: record.ormType?.codeValue ?? '—',
                 icon: Icons.category_outlined,
               ),
               OrmDetailRow(
-                label: 'ORM Nature',
+                label: 'label.ORMNature'.tr,
                 value: record.ormNature?.codeValue ?? '—',
                 icon: Icons.build_outlined,
               ),
               OrmDetailRow(
-                label: 'Workgroup',
-                value: record.workGroup?.itemWorkSubGroup?.codeValue ?? '—',
+                label: 'label.itemSubGroup'.tr,
+                value: record.workGroup?.nameCode ??
+                    record.workGroup?.itemGroupName ??
+                    record.workGroup?.itemWorkSubGroup?.codeValue ??
+                    '—',
                 icon: Icons.work_outline,
               ),
               OrmDetailRow(
-                label: 'ORM Place',
+                label: 'label.ORMPlace'.tr,
                 value: record.ormPlace ?? '—',
                 icon: Icons.location_on_outlined,
               ),
               OrmDetailRow(
-                label: 'GPS Location',
+                label: 'label.gpsLocation'.tr,
                 value: record.gpsLocation ?? '—',
                 icon: Icons.map_outlined,
               ),
@@ -314,9 +320,9 @@ class _OrmDetailsScreenState extends State<OrmDetailsScreen> {
 
         // 4. Requested Parts Card (View-Only)
         OrmSectionCard(
-          title: 'Requested Parts',
+          title: 'orm.requestedParts'.tr,
           actionText: !_isLoadingParts && _requestedParts.isNotEmpty
-              ? '${_requestedParts.length} ${_requestedParts.length == 1 ? "Part" : "Parts"}'
+              ? '${_requestedParts.length}'
               : null,
           actionIcon: !_isLoadingParts && _requestedParts.isNotEmpty
               ? Icons.handyman_outlined
@@ -344,7 +350,7 @@ class _OrmDetailsScreenState extends State<OrmDetailsScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'No parts requested',
+                            'orm.noPartsRequested'.tr,
                             style: TextStyle(
                               fontSize: 12.5,
                               color: Colors.grey.shade500,
@@ -364,29 +370,29 @@ class _OrmDetailsScreenState extends State<OrmDetailsScreen> {
 
         // 5. Dates & Schedule Card
         OrmSectionCard(
-          title: 'Dates & Schedule',
+          title: 'orm.datesAndSchedule'.tr,
           child: Column(
             children: [
               OrmDetailRow(
-                label: 'ORM Date',
+                label: 'label.ORMDate'.tr,
                 value: _fmtDate(record.ormDate),
                 icon: Icons.calendar_today_outlined,
               ),
               OrmDetailRow(
-                label: 'Created At',
+                label: 'label.createdAt'.tr,
                 value: _fmtDateTime(record.createdAt),
                 icon: Icons.access_time_outlined,
               ),
               if (record.verifiedDate != null &&
                   record.verifiedDate!.isNotEmpty)
                 OrmDetailRow(
-                  label: 'Verified Date',
+                  label: 'orm.verifiedDate'.tr,
                   value: _fmtDateTime(record.verifiedDate),
                   icon: Icons.event_available_outlined,
                 ),
               if (record.updateAt != null && record.updateAt!.isNotEmpty)
                 OrmDetailRow(
-                  label: 'Updated Date',
+                  label: 'orm.updatedDate'.tr,
                   value: _fmtDateTime(record.updateAt),
                   icon: Icons.update_outlined,
                 ),
@@ -397,14 +403,14 @@ class _OrmDetailsScreenState extends State<OrmDetailsScreen> {
 
         // 5. Driver Assigned Card
         OrmProfileCard(
-          title: 'DRIVER ASSIGNED',
+          title: 'orm.driverAssigned'.tr.toUpperCase(),
           name: (record.driverName != null && record.driverName!.isNotEmpty)
               ? record.driverName!
-              : 'Unassigned Driver',
+              : 'orm.unassignedDriver'.tr,
           subtitle:
               record.tripsheetNo != null && record.tripsheetNo!.isNotEmpty
-                  ? 'Trip Sheet: ${record.tripsheetNo}'
-                  : 'No trip sheet assigned',
+                  ? '${'label.tripsheetNo'.tr}: ${record.tripsheetNo}'
+                  : 'orm.noTripSheetAssigned'.tr,
           avatarText: record.driverName,
           onChatTap: () => _openChat(record, vehicleNo),
         ),
@@ -412,41 +418,43 @@ class _OrmDetailsScreenState extends State<OrmDetailsScreen> {
 
         // 6. Supervisors & Assignment Card
         OrmSectionCard(
-          title: 'Supervisors & Assignment',
+          title: 'orm.supervisorsAndAssignment'.tr,
           child: Column(
             children: [
               OrmDetailRow(
-                label: 'Maintenance Supervisor',
+                label: 'label.maintenanceSupervisor'.tr,
                 value: record.maintenanceSupervisorName ??
                     record.maintenanceSupervisor?.nameCode ??
                     '—',
                 icon: Icons.person_outline,
               ),
               OrmDetailRow(
-                label: 'Trip Sheet No',
+                label: 'label.tripsheetNo'.tr,
                 value: record.tripsheetNo ?? '—',
                 icon: Icons.description_outlined,
               ),
               OrmDetailRow(
-                label: 'Create Trip Advance',
-                value: record.createTripAdvanceForOrm ? 'Yes' : 'No',
+                label: 'orm.createTripAdvance'.tr,
+                value: record.createTripAdvanceForOrm
+                    ? 'label.yes'.tr
+                    : 'label.no'.tr,
                 icon: Icons.monetization_on_outlined,
               ),
               OrmDetailRow(
-                label: 'Created By',
+                label: 'label.createdBy'.tr,
                 value:
                     '${record.createdBy ?? "—"} (${record.createdByRole ?? "—"})',
                 icon: Icons.badge_outlined,
               ),
               if (record.verifiedBy != null && record.verifiedBy!.isNotEmpty)
                 OrmDetailRow(
-                  label: 'Verified By',
+                  label: 'label.verifiedBy'.tr,
                   value: record.verifiedBy!,
                   icon: Icons.verified_user_outlined,
                 ),
               if (record.updateBy != null && record.updateBy!.isNotEmpty)
                 OrmDetailRow(
-                  label: 'Updated By',
+                  label: 'label.updatedBy'.tr,
                   value: record.updateBy!,
                   icon: Icons.edit_note_outlined,
                 ),
@@ -457,48 +465,48 @@ class _OrmDetailsScreenState extends State<OrmDetailsScreen> {
 
         // 7. Financials, Remarks & Approvals Card
         OrmSectionCard(
-          title: 'Financials & Approvals',
+          title: 'orm.financialsAndApprovals'.tr,
           child: Column(
             children: [
               OrmDetailRow(
-                label: 'Approx Amount',
+                label: 'placeholder.approxAmount'.tr,
                 value: '₹${currencyFmt.format(record.approxAmount)}',
                 icon: Icons.payments_outlined,
                 isHighlighted: true,
               ),
               OrmDetailRow(
-                label: 'Approved Amount',
+                label: 'label.approvedAmount'.tr,
                 value: '₹${currencyFmt.format(record.approvedAmount)}',
                 icon: Icons.price_check_outlined,
               ),
               OrmDetailRow(
-                label: 'Driver Comments',
+                label: 'label.driverComments'.tr,
                 value: record.driverComments != null &&
                         record.driverComments!.trim().isNotEmpty
                     ? record.driverComments!
-                    : 'No comments recorded',
+                    : 'orm.noCommentsRecorded'.tr,
                 icon: Icons.chat_bubble_outline,
               ),
               OrmDetailRow(
-                label: 'Fleet Remarks',
+                label: 'label.fleetSupervisorRemarks'.tr,
                 value: record.fleetSupervisorRemarks != null &&
                         record.fleetSupervisorRemarks!.trim().isNotEmpty
                     ? record.fleetSupervisorRemarks!
-                    : 'No remarks recorded',
+                    : 'orm.noRemarksRecorded'.tr,
                 icon: Icons.comment_outlined,
               ),
               OrmDetailRow(
-                label: 'Maintenance Remarks',
+                label: 'label.maintenanceSupervisorRemarks'.tr,
                 value: record.maintenanceSupervisorRemarks != null &&
                         record.maintenanceSupervisorRemarks!.trim().isNotEmpty
                     ? record.maintenanceSupervisorRemarks!
-                    : 'No remarks recorded',
+                    : 'orm.noRemarksRecorded'.tr,
                 icon: Icons.comment_outlined,
               ),
               if (record.verificationRemarks != null &&
                   record.verificationRemarks!.trim().isNotEmpty)
                 OrmDetailRow(
-                  label: 'Verification Remarks',
+                  label: 'label.verificationRemarks'.tr,
                   value: record.verificationRemarks!,
                   icon: Icons.rate_review_outlined,
                 ),

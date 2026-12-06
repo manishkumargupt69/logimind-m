@@ -15,6 +15,8 @@ class TripExecutionDetailFilter {
         "tripEvents": true,
         "vehicle": true,
         "driver": true,
+        "legBehavior": true,
+        "bookingJobs": true,
         "status": {
           "select": {
             "id": true,
@@ -27,6 +29,8 @@ class TripExecutionDetailFilter {
         "transhipmentTrip": true,
         "transhipmentReason": true,
         "transhipmentDateTime": true,
+        "source": true,
+        "destination": true,
         "routeSegment": {
           "include": {
             "operationEvents": {
@@ -67,11 +71,18 @@ class TripExecutionDetailFilter {
     required DateTime eventDateTime,
     required String remarks,
     required List<Map<String, dynamic>> items,
+    String? bayId,
   }) {
     final isLoad = eventType.toUpperCase() == 'LOAD';
+    final effectiveBayId = bayId?.trim();
+    final hasBay = effectiveBayId != null && effectiveBayId.isNotEmpty;
     final List<Map<String, dynamic>> dataList = items.map((item) {
       final cn = item['cnNumber']?.toString() ?? '';
       final qty = (item['qty'] as num?) ?? 1;
+      final itemBayId = item['bayId']?.toString().trim();
+      final finalItemBayId = (itemBayId != null && itemBayId.isNotEmpty)
+          ? itemBayId
+          : (hasBay ? effectiveBayId : null);
       final Map<String, dynamic> entry = isLoad
           ? {
               "cnNumber": cn,
@@ -83,6 +94,7 @@ class TripExecutionDetailFilter {
               "cnNumber": cn,
               "unloadDateTime": eventDateTime.toUtc().toIso8601String(),
               "unloadQty": qty,
+              if (finalItemBayId != null) "bayId": finalItemBayId,
               "remarks": remarks.trim(),
 
 
@@ -97,6 +109,7 @@ class TripExecutionDetailFilter {
       "tripId": tripId,
       "routeSegmentId": routeSegmentId,
       "eventType": eventType.toUpperCase(),
+      if (hasBay) "bayId": effectiveBayId,
       "data": dataList,
     };
   }
@@ -113,9 +126,15 @@ class TripExecutionDetailFilter {
     required String damageRemark,
     required DateTime incidentDateTime,
   }) {
+    const validPurposes = ['inventory', 'receipt', 'loading', 'consolidation', 'deconsolidation'];
+    final normalized = damagePurpose.trim().toLowerCase() == 'unloading'
+        ? 'receipt'
+        : damagePurpose.trim().toLowerCase();
+    final effectivePurpose = validPurposes.contains(normalized) ? normalized : 'loading';
+
     return {
       'cnId': effectiveCnId,
-      'damagePurpose': damagePurpose,
+      'damagePurpose': effectivePurpose,
       'docNumber': docNumber,
       'packageNumber': packageNumber,
       'damageRemark': damageRemark,

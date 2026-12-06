@@ -90,7 +90,7 @@ class FaceEntitySelectionSection extends StatelessWidget {
         // Dropdown 2: Entity Master Selection (LazyMockupSearchableDropdown)
         if (selectedEntityType != null) ...[
           Text(
-            'select_entity_master'.trParams({'entity': selectedEntityType?.tr ?? ''}),
+            'select_entity_master'.trParams({'entity': selectedEntityType?.toLowerCase().tr ?? ''}),
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.bold,
               color: theme.primaryColor,
@@ -100,6 +100,7 @@ class FaceEntitySelectionSection extends StatelessWidget {
           Builder(
             builder: (context) {
               final type = selectedEntityType;
+              final localizedType = type?.toLowerCase().tr ?? '';
               Map<String, dynamic>? selectedData;
               if (selectedEntity != null) {
                 selectedData = {
@@ -112,8 +113,8 @@ class FaceEntitySelectionSection extends StatelessWidget {
 
               return LazyMockupSearchableDropdown<String>(
                 key: ValueKey(type),
-                label: 'entity_master_label'.trParams({'entity': type?.tr ?? ''}),
-                hint: '${'search_select'.tr} ${type?.tr ?? ''}',
+                label: 'entity_master_label'.trParams({'entity': localizedType}),
+                hint: '${'search_select'.tr} $localizedType',
                 value: selectedEntity?.id,
                 selectedOptionData: selectedData,
                 endpoint: _getEndpointForType(type),
@@ -178,7 +179,7 @@ class FaceEntitySelectionSection extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text('${'name_label'.tr}: ${selectedEntity!.name}', style: theme.textTheme.bodyMedium),
                 Text('${'code_label'.tr}: ${selectedEntity!.code}', style: theme.textTheme.bodyMedium),
-                Text('${'type_label'.tr}: ${selectedEntity!.entityType}', style: theme.textTheme.bodyMedium),
+                Text('${'type_label'.tr}: ${selectedEntity!.entityType.toLowerCase().tr}', style: theme.textTheme.bodyMedium),
               ],
             ),
           ),

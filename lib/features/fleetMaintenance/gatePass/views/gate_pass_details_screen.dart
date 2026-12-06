@@ -109,8 +109,8 @@ class GatePassDetailsScreen extends StatelessWidget {
 
     if (record == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Gate Pass Details')),
-        body: const Center(child: Text('No details available.')),
+        appBar: AppBar(title: Text('gatePass.detailsTitle'.tr)),
+        body: Center(child: Text('gatePass.noDetailsAvailable'.tr)),
       );
     }
 
@@ -119,22 +119,24 @@ class GatePassDetailsScreen extends StatelessWidget {
 
     final gpNoText = record.gpNumber != null && record.gpNumber!.isNotEmpty
         ? record.gpNumber!
-        : 'GATE PASS';
+        : 'gatePass.singular'.tr.toUpperCase();
 
     final statusText = record.statusCodeValue ?? 'Pending';
-    final orderTypeText = record.orderType ?? 'Gate Pass';
-    final returnableText = record.isReturnable ? 'Returnable' : 'Non-Returnable';
+    final orderTypeText = record.orderType ?? 'gatePass.singular'.tr;
+    final returnableText = record.isReturnable
+        ? 'gatePass.returnable'.tr
+        : 'gatePass.nonReturnable'.tr;
 
     return CommonCustomDetailsPage(
-      appBarTitle: 'Gate Pass Details',
+      appBarTitle: 'gatePass.detailsTitle'.tr,
       children: [
         // 1. Reference Header
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'FLEET MAINTENANCE • GATE PASS',
-              style: TextStyle(
+            Text(
+              'gatePass.fleetMaintenanceHeader'.tr,
+              style: const TextStyle(
                 color: Colors.grey,
                 fontSize: 9.5,
                 fontWeight: FontWeight.bold,
@@ -163,7 +165,7 @@ class GatePassDetailsScreen extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildBadge(orderTypeText, _orderTypeColor(orderTypeText)),
+                    _buildBadge(orderTypeText, _orderTypeColor(record.orderType)),
                     const SizedBox(width: 6),
                     _buildBadge(returnableText, record.isReturnable ? const Color(0xFF0D9488) : const Color(0xFF64748B)),
                     const SizedBox(width: 6),
@@ -180,15 +182,18 @@ class GatePassDetailsScreen extends StatelessWidget {
         // 2. Gate Pass Information Card
         _buildSectionCard(
           context: context,
-          title: 'Gate Pass Information',
+          title: 'gatePass.information'.tr,
           icon: Icons.receipt_long_outlined,
           rows: [
-            _buildDetailRow('Gate Pass No', record.gpNumber ?? '—'),
-            _buildDetailRow('Gate Pass Date', _fmtDateShort(record.gpDate)),
-            _buildDetailRow('Order Type', record.orderType ?? '—'),
-            _buildDetailRow('Returnable', record.isReturnable ? 'Yes' : 'No'),
-            _buildDetailRow('Purpose', record.purposeCodeValue ?? '—'),
-            _buildDetailRow('Total Value', '₹${record.totalValue.toStringAsFixed(2)}'),
+            _buildDetailRow('label.gpNumber'.tr, record.gpNumber ?? '—'),
+            _buildDetailRow('label.gpDate'.tr, _fmtDateShort(record.gpDate)),
+            _buildDetailRow('label.orderType'.tr, record.orderType ?? '—'),
+            _buildDetailRow(
+              'label.isReturnable'.tr,
+              record.isReturnable ? 'label.yes'.tr : 'label.no'.tr,
+            ),
+            _buildDetailRow('label.purpose'.tr, record.purposeCodeValue ?? '—'),
+            _buildDetailRow('label.totalValue'.tr, '₹${record.totalValue.toStringAsFixed(2)}'),
           ],
         ),
 
@@ -197,14 +202,14 @@ class GatePassDetailsScreen extends StatelessWidget {
         // 3. Location, Store & Vendor Card
         _buildSectionCard(
           context: context,
-          title: 'Location & Vendor Details',
+          title: 'gatePass.locationAndVendor'.tr,
           icon: Icons.storefront_outlined,
           rows: [
-            _buildDetailRow('Location', record.locationNameCode ?? '—'),
-            _buildDetailRow('Store', record.storeName ?? '—'),
-            _buildDetailRow('Vendor Name', record.vendorNameCode ?? '—'),
+            _buildDetailRow('label.location'.tr, record.locationNameCode ?? '—'),
+            _buildDetailRow('label.store'.tr, record.storeName ?? '—'),
+            _buildDetailRow('label.vendorName'.tr, record.vendorNameCode ?? '—'),
             if (record.vendorAddress != null && record.vendorAddress!.isNotEmpty)
-              _buildDetailRow('Vendor Address', record.vendorAddress!),
+              _buildDetailRow('label.vendorAddress'.tr, record.vendorAddress!),
           ],
         ),
 
@@ -213,11 +218,11 @@ class GatePassDetailsScreen extends StatelessWidget {
         // 4. Dispatch Information Card
         _buildSectionCard(
           context: context,
-          title: 'Dispatch Details',
+          title: 'gatePass.dispatchDetails'.tr,
           icon: Icons.local_shipping_outlined,
           rows: [
-            _buildDetailRow('Dispatched By', record.dispatchBy ?? '—'),
-            _buildDetailRow('Dispatch Date', _fmtDateTime(record.dispatchDate)),
+            _buildDetailRow('gatePass.dispatchedBy'.tr, record.dispatchBy ?? '—'),
+            _buildDetailRow('label.dispatchDate'.tr, _fmtDateTime(record.dispatchDate)),
           ],
         ),
 
@@ -226,16 +231,16 @@ class GatePassDetailsScreen extends StatelessWidget {
         // 5. Audit Details Card
         _buildSectionCard(
           context: context,
-          title: 'Audit Details',
+          title: 'gatePass.auditDetails'.tr,
           icon: Icons.history_outlined,
           rows: [
-            _buildDetailRow('Created By', record.createdBy ?? '—'),
-            _buildDetailRow('Role', record.createdByRole ?? '—'),
-            _buildDetailRow('Created Date', _fmtDateTime(record.createdAt)),
+            _buildDetailRow('label.createdBy'.tr, record.createdBy ?? '—'),
+            _buildDetailRow('label.role'.tr, record.createdByRole ?? '—'),
+            _buildDetailRow('label.createdAt'.tr, _fmtDateTime(record.createdAt)),
             if (record.updateBy != null && record.updateBy!.isNotEmpty)
-              _buildDetailRow('Updated By', record.updateBy!),
+              _buildDetailRow('label.updatedBy'.tr, record.updateBy!),
             if (record.updateAt != null && record.updateAt!.isNotEmpty)
-              _buildDetailRow('Updated Date', _fmtDateTime(record.updateAt)),
+              _buildDetailRow('label.updatedAt'.tr, _fmtDateTime(record.updateAt)),
           ],
         ),
 
@@ -244,7 +249,7 @@ class GatePassDetailsScreen extends StatelessWidget {
           const SizedBox(height: 16),
           _buildSectionCard(
             context: context,
-            title: 'Remarks',
+            title: 'label.remarks'.tr,
             icon: Icons.notes_outlined,
             content: Text(
               record.remarks!,

@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'dart:io';
+import '../../../core/localization/app_translations.dart';
 import '../../../core/models/user_data.dart';
 import '../../../core/models/financial_year.dart';
 import '../../../core/utils/local_storage/storage_helper.dart';
 import '../../../core/utils/camera/camera_service.dart';
 import '../../../core/widgets/media/custom_gallery.dart';
 import '../../../core/utils/permissions/permission_handler.dart';
-import '../../../core/utils/language_refresh_actions.dart';
 import '../../../features/auth/data/models/login_response.dart';
 import '../../../features/auth/data/repositories/auth_repository.dart';
 import '../../../core/widgets/dialogs/common_dialog.dart';
+import '../../language_theme/controllers/language_theme_controller.dart';
 
 import '../../menu/controllers/menu_controller.dart' as app_menu;
 
@@ -46,7 +47,6 @@ class ProfileController extends GetxController {
   final RxList<UserRole> availableRoles = <UserRole>[].obs;
   final RxList<LanguageData> availableLanguages = <LanguageData>[].obs;
 
-
   @override
   void onInit() {
     super.onInit();
@@ -54,14 +54,13 @@ class ProfileController extends GetxController {
   }
 
   Future<void> loadUserData() async {
-    final langCode = await StorageHelper.getLanguage();
+    final langCode = AppTranslations.normalizeCode(await StorageHelper.getLanguage());
     final UserData? userData = await StorageHelper.getUserData();
     final selectedFY = await StorageHelper.getSelectedFinancialYear();
     final selectedCompany = await StorageHelper.getSelectedCompany();
     final selectedBranch = await StorageHelper.getSelectedBranch();
     final selectedRole = await StorageHelper.getSelectedRole();
     final profileImagePath = await StorageHelper.getProfileImage();
-
 
     // Load profile image
     if (profileImagePath != null) {
@@ -73,7 +72,9 @@ class ProfileController extends GetxController {
 
     // Load all available options from userData
     allFinancialYears.value = await StorageHelper.getFinancialYears();
-    availableLanguages.value = await StorageHelper.getLanguages();
+    final storedLangs = await StorageHelper.getLanguages();
+    availableLanguages.value =
+        storedLangs.isNotEmpty ? storedLangs : AppTranslations.defaultLanguages;
 
     if (userData != null && userData.userCompany != null) {
       allCompanies.value = userData.userCompany!;
@@ -90,27 +91,10 @@ class ProfileController extends GetxController {
       }
     }
 
-    if (availableLanguages.isNotEmpty) {
-      final selectedLang = availableLanguages.firstWhereOrNull((l) =>
-      l.code == langCode || l.code?.split('_')[0] == langCode);
-      language.value = selectedLang?.name ?? langCode ?? 'English';
-    } else {
-      switch (langCode) {
-        case 'hi': language.value = 'Hindi'; break;
-        case 'gu': language.value = 'Gujarati'; break;
-        case 'ta': language.value = 'Tamil'; break;
-        case 'te': language.value = 'Telugu'; break;
-        case 'ml': language.value = 'Malayalam'; break;
-        case 'mr': language.value = 'Marathi'; break;
-        case 'fr': language.value = 'French'; break;
-        case 'de': language.value = 'German'; break;
-        case 'tl': language.value = 'Tagalog'; break;
-        case 'ms': language.value = 'Malay'; break;
-        case 'id': language.value = 'Indonesian'; break;
-        case 'ar': language.value = 'Arabic'; break;
-        default: language.value = 'English';
-      }
-    }
+    final selectedLang = availableLanguages.firstWhereOrNull(
+      (l) => AppTranslations.normalizeCode(l.code) == langCode,
+    );
+    language.value = selectedLang?.name ?? 'English';
 
     if (userData != null) {
       userName.value = userData.name ?? 'User';
@@ -169,7 +153,6 @@ class ProfileController extends GetxController {
       String? newRoleId;
       if (selected.userRole != null && selected.userRole!.isNotEmpty) {
         final defaultRoleId = selected.defaultRoleId;
-
 
         final selectedRoleObj = selected.userRole!.firstWhereOrNull(
               (r) => r.roleId == defaultRoleId,
@@ -254,10 +237,8 @@ class ProfileController extends GetxController {
         defaultBranchName: selectedCompany.defaultBranchName,
       );
       if (response['status'] == 'success') {
-        // 1. Update state dynamically in UI
         defaultCompanyId.value = selectedCompany.companyId ?? '';
 
-        // 2. Persist updated values in local storage cache
         final updatedUserData = userData.copyWith(
           defaultCompanyId: selectedCompany.companyId,
           defaultCompanyName: selectedCompany.company?.name,
@@ -307,32 +288,11 @@ class ProfileController extends GetxController {
 
       isUpdatingDefaultBranch.value = true;
 
-      // Debug log before the API call
-      debugPrint('==================================================');
-      debugPrint('setDefaultBranch: Initiating default branch change...');
-      debugPrint('User ID: ${userData.id}');
-      debugPrint('New Default Branch Name: ${selectedBranch.branch?.branchName}');
-      debugPrint('New Default Branch ID: ${selectedBranch.branchId}');
-      debugPrint('==================================================');
-
-      // Only pass defaultBranchId and defaultBranchName (omit company and role)
       final response = await _authRepository.updateUserDefaultSettings(
         userId: userData.id!,
         defaultBranchId: selectedBranch.branchId ?? '',
         defaultBranchName: selectedBranch.branch?.branchName ?? '',
       );
-
-      // Debug log for the API response
-      debugPrint('==================================================');
-      debugPrint('setDefaultBranch API Response:');
-
-      final responseString = response.toString();
-      final RegExp chunkPattern = RegExp('.{1,800}'); // Splits the response into 800-character chunks
-      chunkPattern.allMatches(responseString).forEach((match) {
-        debugPrint(match.group(0));
-      });
-
-      debugPrint('==================================================');
 
       if (response['status'] == 'success') {
         defaultBranchId.value = selectedBranch.branchId ?? '';
@@ -426,19 +386,11 @@ class ProfileController extends GetxController {
     }
   }
 
+  /// Delegates language switching to the unified [LanguageThemeController].
   Future<void> changeLanguage(String code) async {
-    // Save short language code
-    String shortCode = code.split('_')[0];
-
-    await StorageHelper.saveLanguage(shortCode);
-
-    var locale = Locale(shortCode);
-    Get.updateLocale(locale);
-
-    // Call the API refresh logic
-    await LanguageRefreshActions.refresh(shortCode);
-
-    await loadUserData();
+    if (Get.isRegistered<LanguageThemeController>()) {
+      await Get.find<LanguageThemeController>().setLanguage(code);
+    }
   }
 
   Future<void> changePassword({
@@ -589,8 +541,6 @@ class ProfileController extends GetxController {
       ),
     );
   }
-
-
 
   Widget _buildImageSourceOption(
       BuildContext context,

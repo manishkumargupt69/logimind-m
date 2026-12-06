@@ -91,6 +91,7 @@ class _TripExecutionCnDialogState extends State<TripExecutionCnDialog> {
   List<GhuOptionItem> _ghuOptions = [];
   bool _selectAll = true;
   late int _totalQty;
+  String? _selectedBayId;
 
   bool get isLoad {
     if (widget.eventType != null) {
@@ -103,6 +104,186 @@ class _TripExecutionCnDialogState extends State<TripExecutionCnDialog> {
       return widget.scannedGhus!.first.isLoad;
     }
     return true;
+  }
+
+  bool get _isDelivery {
+    // 1. Check consignment rawData
+    if (widget.consignment?.rawData is Map) {
+      final raw = widget.consignment!.rawData as Map;
+      final leg = (raw['legBehavior'] ?? raw['leg_behavior'])?.toString().trim().toLowerCase();
+      if (leg == 'delivery') return true;
+      if (raw['job'] is Map) {
+        final jobLeg = (raw['job']['legBehavior'] ?? raw['job']['jobType'])?.toString().trim().toLowerCase();
+        if (jobLeg == 'delivery') return true;
+      }
+    }
+
+    // 2. Check scanned GHUs
+    if (widget.scannedGhus != null && widget.scannedGhus!.isNotEmpty) {
+      for (final g in widget.scannedGhus!) {
+        if (g.consignment.rawData is Map) {
+          final raw = g.consignment.rawData as Map;
+          final leg = (raw['legBehavior'] ?? raw['leg_behavior'])?.toString().trim().toLowerCase();
+          if (leg == 'delivery') return true;
+        }
+      }
+    }
+
+    // 3. Check route segment rawJson
+    final segRaw = widget.segment.rawJson;
+    final segLeg = (segRaw['legBehavior'] ?? segRaw['leg_behavior'])?.toString().trim().toLowerCase();
+    if (segLeg == 'delivery') return true;
+    if (segRaw['bookingJob'] is Map) {
+      final jLeg = (segRaw['bookingJob']['legBehavior'] ?? segRaw['bookingJob']['jobType'])?.toString().trim().toLowerCase();
+      if (jLeg == 'delivery') return true;
+    }
+    if (segRaw['job'] is Map) {
+      final jLeg = (segRaw['job']['legBehavior'] ?? segRaw['job']['jobType'])?.toString().trim().toLowerCase();
+      if (jLeg == 'delivery') return true;
+    }
+
+    // 4. Check trip detail
+    final detail = _controller.tripDetail.value;
+    if (detail != null) {
+      final raw = detail.rawJson;
+      final tripLeg = raw['legBehavior'] ?? raw['leg_behavior'];
+      if (tripLeg is String && tripLeg.trim().toLowerCase() == 'delivery') {
+        return true;
+      }
+      if (tripLeg is List && tripLeg.length == 1 && tripLeg.first.toString().trim().toLowerCase() == 'delivery') {
+        return true;
+      }
+
+      // Check bookingJobs in trip detail
+      final bookingJobs = raw['bookingJobs'];
+      if (bookingJobs is List) {
+        final mapJobs = bookingJobs.whereType<Map>().toList();
+        if (mapJobs.isNotEmpty && mapJobs.every((j) => (j['legBehavior'] ?? j['jobType'])?.toString().trim().toLowerCase() == 'delivery')) {
+          return true;
+        }
+        for (final job in mapJobs) {
+          final jobLeg = (job['legBehavior'] ?? job['jobType'])?.toString().trim().toLowerCase();
+          if (jobLeg == 'delivery') {
+            if (mapJobs.length == 1) return true;
+            final cns = job['consignments'] ?? job['cns'] ?? job['consignmentNumbers'];
+            if (cns is List && widget.consignment != null) {
+              if (cns.any((c) => c.toString() == widget.consignment!.cnNumber || (c is Map && c['cnNumber'] == widget.consignment!.cnNumber))) {
+                return true;
+              }
+            }
+            final segId = job['routeSegmentId'] ?? job['segmentId'];
+            if (segId != null && segId.toString() == widget.segment.id) {
+              return true;
+            }
+          }
+        }
+      }
+    }
+
+    return false;
+  }
+
+  bool get _shouldShowBay => !isLoad && !_isDelivery;
+
+  String get _branchName {
+    String name = '';
+    final raw = widget.segment.rawJson;
+
+    // 1. Check segment branch object
+    if (raw['branch'] is Map) {
+      name = (raw['branch']['branchName'] ?? raw['branch']['name'])?.toString() ?? '';
+    }
+
+    // 2. Check segment toLocation
+    if (name.isEmpty && widget.segment.toLocation is Map) {
+      name = (widget.segment.toLocation['branchName'] ??
+          widget.segment.toLocation['branch']?['branchName'] ??
+          widget.segment.toLocation['name'] ??
+          widget.segment.toLocation['nameCode'])?.toString() ?? '';
+    }
+
+    // 3. Check segment fromLocation
+    if (name.isEmpty && widget.segment.fromLocation is Map) {
+      name = (widget.segment.fromLocation['branchName'] ??
+          widget.segment.fromLocation['branch']?['branchName'] ??
+          widget.segment.fromLocation['name'] ??
+          widget.segment.fromLocation['nameCode'])?.toString() ?? '';
+    }
+
+    // 4. Check raw['location']
+    if (name.isEmpty && raw['location'] != null) {
+      name = raw['location'].toString();
+    }
+
+    // 5. Check widget.segment.location
+    if (name.isEmpty || name.toLowerCase() == 'segment') {
+      name = widget.segment.location;
+    }
+
+    // Clean sequence prefix like "1. ", "2. ", "3. "
+    name = name.replaceAll(RegExp(r'^\d+\.\s*'), '').trim();
+
+    // Match well-known branch names
+    final lower = name.toLowerCase();
+    if (lower.contains('gurgaon') || lower.contains('ggn')) {
+      return 'Gurgaon';
+    }
+    if (lower.contains('jaipur')) {
+      return 'Jaipur';
+    }
+    if (lower.contains('delhi')) {
+      return 'Delhi';
+    }
+
+    // Clean "Hub", "Branch", parentheses
+    name = name.replaceAll(RegExp(r'\s*-\s*Hub', caseSensitive: false), '');
+    name = name.replaceAll(RegExp(r'\s+Hub\b', caseSensitive: false), '');
+    name = name.replaceAll(RegExp(r'\s*-\s*Branch', caseSensitive: false), '');
+    name = name.replaceAll(RegExp(r'\s+Branch\b', caseSensitive: false), '');
+    name = name.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
+
+    if (name.isEmpty || name.toLowerCase() == 'segment') {
+      for (final s in _controller.routeSegments) {
+        final sLoc = s.location.replaceAll(RegExp(r'^\d+\.\s*'), '').trim();
+        if (sLoc.isNotEmpty && sLoc.toLowerCase() != 'segment') {
+          if (sLoc.toLowerCase().contains('gurgaon') || sLoc.toLowerCase().contains('ggn')) return 'Gurgaon';
+          if (sLoc.toLowerCase().contains('jaipur')) return 'Jaipur';
+          if (sLoc.toLowerCase().contains('delhi')) return 'Delhi';
+          return sLoc;
+        }
+      }
+      return 'Gurgaon';
+    }
+
+    return name;
+  }
+
+  Map<String, dynamic> get _bayPayload {
+    final bName = _branchName.isNotEmpty ? _branchName : 'Gurgaon';
+    return {
+      "sortOrder": "asc",
+      "sortBy": "branch.branchName",
+      "search": "",
+      "select": {
+        "id": true,
+        "bayNumber": true,
+        "branch": {
+          "select": {
+            "id": true,
+            "branchCode": true,
+            "branchName": true,
+            "bayNumber": true,
+          }
+        }
+      },
+      "filters": {
+        "branch": {
+          "branchName": bName,
+        }
+      },
+      "page": 1,
+      "limit": 10,
+    };
   }
 
   String get dialogTitle {
@@ -382,6 +563,7 @@ class _TripExecutionCnDialogState extends State<TripExecutionCnDialog> {
         cnNumber: widget.consignment!.cnNumber,
         eventDateTime: _selectedDate,
         qty: qtyVal,
+        bayId: _shouldShowBay ? _selectedBayId : null,
         remarks: _remarkController.text,
       );
       if (ok) {
@@ -479,6 +661,7 @@ class _TripExecutionCnDialogState extends State<TripExecutionCnDialog> {
       eventDateTime: _selectedDate,
       remarks: _remarkController.text,
       items: batchItems,
+      bayId: _shouldShowBay ? _selectedBayId : null,
     );
     if (ok) {
       if (mounted) {
@@ -730,6 +913,48 @@ class _TripExecutionCnDialogState extends State<TripExecutionCnDialog> {
                         ),
                       ],
                     ),
+
+                    if (_shouldShowBay) ...[
+                      const SizedBox(height: 12),
+                      LazyMockupSearchableDropdown<String>(
+                        label: 'Bay',
+                        hint: 'Select Bay',
+                        value: _selectedBayId,
+                        endpoint: Endpoints.searchBayMaster(),
+                        optionLabel: 'bayNumber',
+                        optionValue: 'id',
+                        labelField: 'bayNumber',
+                        isRequired: false,
+                        autoSort: false,
+                        payload: _bayPayload,
+                        responseTransform: (dynamic response) {
+                          if (response is Map) {
+                            final dynamic dataField = response['data'];
+                            List? list;
+                            if (dataField is Map) {
+                              list = dataField['data'] as List?;
+                            } else if (dataField is List) {
+                              list = dataField;
+                            }
+                            if (list != null) {
+                              return list.where((item) {
+                                if (item is Map) {
+                                  final bn = item['bayNumber']?.toString().trim();
+                                  return bn != null && bn.isNotEmpty && bn != 'null';
+                                }
+                                return false;
+                              }).toList();
+                            }
+                          }
+                          return [];
+                        },
+                        onChanged: (val) {
+                          setState(() {
+                            _selectedBayId = val;
+                          });
+                        },
+                      ),
+                    ],
 
                     if (_ghus.isNotEmpty || widget.scannedGhus != null || _extraGhus.isNotEmpty) ...[
                       const SizedBox(height: 16),
@@ -1125,8 +1350,10 @@ class _TripExecutionCnDialogState extends State<TripExecutionCnDialog> {
                           builder: (ctx) => TripDepsIncidentDialog(
                             cnId: effectiveCnId,
                             docNumber: ghu.cnNumber,
-                            packageNumber: ghu.ghuNumber != '—' ? ghu.ghuNumber : '',
-                            damagePurpose: isLoad ? 'loading' : 'unloading',
+                            packageNumber: (ghu.ghuNumber.isNotEmpty && ghu.ghuNumber != '—' && ghu.ghuNumber != '-')
+                                ? ghu.ghuNumber
+                                : (widget.consignment?.effectiveGhuNumber ?? ''),
+                            damagePurpose: isLoad ? 'loading' : 'receipt',
                             controller: _controller,
                           ),
                         );

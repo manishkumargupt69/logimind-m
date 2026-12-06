@@ -185,21 +185,13 @@ class MechanicAssignmentScreen extends GetView<MechanicAssignmentController> {
           hint: "Select Work Item",
           value: controller.selectedWorkItem.value?.workItemId,
           endpoint: Endpoints.listJobSheetWorkItems(),
-          payload: isReassign
-              ? {
-                  "sortBy": "nameCode",
-                  "sortOrder": "asc",
-                  "select": {"id": true, "nameCode": true, "itemName": true, "itemCode": true, "workSubGroupId": true},
-                  "filters": {
-                    "workSubGroupId": {"not": null}
-                  },
-                  "reAssign": true
-                }
-              : {
-                  "sortBy": "nameCode",
-                  "sortOrder": "desc",
-                  "select": {},
-                },
+          payload: {
+            "sortOrder": "desc",
+            "sortBy": "createdAt",
+            "limit": 10,
+            "select": {},
+            "reAssign": isReassign,
+          },
           autoSort: false,
           optionLabel: "workItem.itemName",
           optionValue: "workItemId",

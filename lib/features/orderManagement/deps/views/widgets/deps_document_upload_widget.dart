@@ -246,16 +246,16 @@ class _DepsDocumentUploadWidgetState extends State<DepsDocumentUploadWidget> {
   }
   void _addAttachment() {
     if (_selectedTransactionDoc == null || _selectedTransactionDoc!.isEmpty) {
-      SnackbarHelper.showError('Please select a Transaction Document category');
+      SnackbarHelper.showError('Please select a Transaction Document category', title: "Error");
       return;
     }
     final docNumber = _docNumberController.text.trim();
     if (docNumber.isEmpty) {
-      SnackbarHelper.showError('Please enter Document Number');
+      SnackbarHelper.showError('Please enter Document Number', title: "Error");
       return;
     }
     if (_selectedFiles.isEmpty) {
-      SnackbarHelper.showError('Please select or upload at least one document file');
+      SnackbarHelper.showError('Please select or upload at least one document file', title: "Error");
       return;
     }
 
@@ -281,7 +281,7 @@ class _DepsDocumentUploadWidgetState extends State<DepsDocumentUploadWidget> {
     });
 
     widget.onChanged?.call(widget.attachmentsList);
-    SnackbarHelper.showSuccess('Attachment(s) added successfully');
+    SnackbarHelper.showSuccess('Attachment(s) added successfully', title: "Success");
   }
 
   String _getFileSizeString(File file) {

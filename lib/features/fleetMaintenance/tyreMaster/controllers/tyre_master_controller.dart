@@ -85,11 +85,11 @@ class TyreMasterController extends GetxController with PaginationMixin<TyreMaste
         refreshList();
         return true;
       } else {
-        SnackbarHelper.showError(result.message);
+        SnackbarHelper.showError(result.message, title: "Error");
         return false;
       }
     } catch (e) {
-      SnackbarHelper.showError('An error occurred: $e');
+      SnackbarHelper.showError('An error occurred: $e', title: "Error");
       return false;
     } finally {
       isLoading.value = false;

@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 class TripExecutionDetail {
+  final Map<String, dynamic> rawJson;
   final String id;
   final String tripNumber;
   final String status;
@@ -10,6 +11,7 @@ class TripExecutionDetail {
   final Map<String, dynamic>? driver;
 
   TripExecutionDetail({
+    this.rawJson = const {},
     required this.id,
     required this.tripNumber,
     required this.status,
@@ -49,6 +51,7 @@ class TripExecutionDetail {
     }
 
     return TripExecutionDetail(
+      rawJson: json,
       id: json['id']?.toString() ?? json['tripId']?.toString() ?? '',
       tripNumber: json['tripNumber']?.toString() ?? json['tripNo']?.toString() ?? '',
       status: statusCode,
@@ -229,13 +232,15 @@ class TripRouteSegmentItem {
               : int.tryParse(cn.totalPackages?.toString() ?? '') ?? 1);
       final isDone = totalCompletedQty >= totalPkgs && totalPkgs > 0;
 
-
       if (cn.ghus.isEmpty) {
+        final initialNum = cn.effectiveGhuNumber.isNotEmpty
+            ? cn.effectiveGhuNumber
+            : (cn.ghuNumber ?? '—');
         list.add(TripGhuExecutionItem(
           index: idx++,
           ghu: TripGhuItem(
             id: '1',
-            ghuNumber: cn.ghuNumber ?? '—',
+            ghuNumber: initialNum,
             ghuName: cn.ghuName ?? 'Standard Package',
             type: 'Standard',
           ),
@@ -293,7 +298,21 @@ class TripGhuExecutionItem {
         !consignment.ghuNumber!.contains(',')) {
       return consignment.ghuNumber!;
     }
-    return '—';
+    if (consignment.ghuCode != null &&
+        consignment.ghuCode!.isNotEmpty &&
+        consignment.ghuCode != '-' &&
+        consignment.ghuCode != '—') {
+      return consignment.ghuCode!;
+    }
+    final name = displayGhuName;
+    if (name.contains('(') && name.contains(')')) {
+      final match = RegExp(r'\(([^)]+)\)').firstMatch(name);
+      if (match != null) {
+        final extracted = match.group(1)?.trim() ?? '';
+        if (extracted.isNotEmpty) return extracted;
+      }
+    }
+    return '';
   }
 
   String get displayGhuName {
@@ -309,7 +328,6 @@ class TripGhuExecutionItem {
     return 'Standard Package';
   }
 }
-
 
 class TripOperationEventItem {
   final String id;
@@ -371,6 +389,7 @@ class TripConsignmentItem {
   final dynamic totalPackages;
   final String? ghuName;
   final String? ghuNumber;
+  final String? ghuCode;
   final double? weight;
   final dynamic rawData;
   final List<TripGhuItem> ghus;
@@ -383,6 +402,7 @@ class TripConsignmentItem {
     this.totalPackages,
     this.ghuName,
     this.ghuNumber,
+    this.ghuCode,
     this.weight,
     this.rawData,
     this.ghus = const [],
@@ -390,6 +410,30 @@ class TripConsignmentItem {
 
   bool get isLoad => type == 'Load';
   bool get isUnload => type == 'Unload';
+
+  String get effectiveGhuNumber {
+    if (ghuNumber != null &&
+        ghuNumber!.isNotEmpty &&
+        ghuNumber != '-' &&
+        ghuNumber != '—' &&
+        !ghuNumber!.contains(',')) {
+      return ghuNumber!;
+    }
+    if (ghuCode != null &&
+        ghuCode!.isNotEmpty &&
+        ghuCode != '-' &&
+        ghuCode != '—') {
+      return ghuCode!;
+    }
+    if (ghuName != null && ghuName!.contains('(') && ghuName!.contains(')')) {
+      final match = RegExp(r'\(([^)]+)\)').firstMatch(ghuName!);
+      if (match != null) {
+        final extracted = match.group(1)?.trim() ?? '';
+        if (extracted.isNotEmpty) return extracted;
+      }
+    }
+    return '';
+  }
 
   String get effectiveCnId {
     if (id.isNotEmpty) return id;
@@ -437,6 +481,29 @@ class TripConsignmentItem {
               map['nameCode'] ??
               map['name'])
           ?.toString();
+
+      // Determine canonical Consignment GHU Code - e.g. "GHU001"
+      String? gCode = (map['ghuCode'] ??
+              map['code'] ??
+              map['ghuSrNo'] ??
+              map['packageNumber'] ??
+              map['serialNo'] ??
+              map['ghuNumber'] ??
+              map['ghuNo'])
+          ?.toString()
+          .trim();
+      if (gCode != null && (gCode.isEmpty || gCode == '-' || gCode == '—')) {
+        gCode = null;
+      }
+      if (gCode == null && parentGhuName != null && parentGhuName.contains('(') && parentGhuName.contains(')')) {
+        final match = RegExp(r'\(([^)]+)\)').firstMatch(parentGhuName);
+        if (match != null) {
+          final extracted = match.group(1)?.trim() ?? '';
+          if (extracted.isNotEmpty) {
+            gCode = extracted;
+          }
+        }
+      }
 
       // Parse GHUs strictly from labelSerials so goods serials are not shown as GHU labels.
       List<TripGhuItem> parsedGhus = [];
@@ -516,7 +583,7 @@ class TripConsignmentItem {
         }
       }
 
-      // Determine GHU Number strictly from parsed labelSerials
+      // Determine GHU Number strictly from parsed labelSerials, falling back to gCode
       String? gNum;
       if (parsedGhus.isNotEmpty) {
         final validNums = parsedGhus
@@ -526,6 +593,8 @@ class TripConsignmentItem {
         if (validNums.isNotEmpty) {
           gNum = validNums.join(', ');
         }
+      } else if (gCode != null && gCode.isNotEmpty) {
+        gNum = gCode;
       }
 
       // Determine GHU Name - e.g. "Cartoon Box (GHU002)"
@@ -570,6 +639,7 @@ class TripConsignmentItem {
         totalPackages: pkgs,
         ghuName: gName,
         ghuNumber: gNum,
+        ghuCode: gCode,
         weight: wt,
         rawData: map,
         ghus: parsedGhus,
@@ -583,6 +653,7 @@ class TripConsignmentItem {
       totalPackages: null,
       ghuName: null,
       ghuNumber: null,
+      ghuCode: null,
       weight: defaultWeight > 0 ? defaultWeight : null,
       rawData: item,
       ghus: const [],
@@ -635,6 +706,8 @@ class TripGhuItem {
               map['serial'] ??
               map['ghuSerialNo'] ??
               map['ghuSerial'] ??
+              map['packageNumber'] ??
+              map['ghuSrNo'] ??
               map['ghuNumber'] ??
               map['ghuNo'] ??
               map['barcode'] ??
@@ -642,6 +715,8 @@ class TripGhuItem {
               map['unitNumber'] ??
               map['unitNo'] ??
               map['number'] ??
+              map['ghuCode'] ??
+              map['code'] ??
               '-')
           .toString();
       final gName = (map['ghuNameCode'] ??

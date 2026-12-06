@@ -138,13 +138,11 @@ mixin CnGoodsInfoMixin on GetxController {
     final hasVolume = (l > 0 && w > 0 && h > 0);
 
     if (ghu.isEmpty || desc.isEmpty || qty <= 0) {
-      SnackbarHelper.clearAll();
       SnackbarHelper.showError('Please fill required fields', title: 'Required Field');
       return false;
     }
 
     if (!hasWeight && !hasVolume) {
-      SnackbarHelper.clearAll();
       SnackbarHelper.showWarning(
         'Please enter either Weight or Dimensions (L×W×H). Both cannot be empty.',
         title: 'Validation Error',
@@ -164,7 +162,6 @@ mixin CnGoodsInfoMixin on GetxController {
     }
 
     if (ghuSerialNumbers.isNotEmpty && ghuSerialNumbers.length != qty) {
-      SnackbarHelper.clearAll();
       SnackbarHelper.showWarning(
         'Please enter serial numbers for all $qty packages or leave empty.',
         title: 'Serial Numbers Mismatch',
@@ -176,13 +173,12 @@ mixin CnGoodsInfoMixin on GetxController {
         .map(_extractLabelSerial)
         .where((s) => s.isNotEmpty)
         .toList();
-    if (validLabels.isEmpty ||
-        validLabels.length != qty ||
-        validLabels.any((s) => s.trim().isEmpty)) {
-      SnackbarHelper.clearAll();
+    if (validLabels.isNotEmpty &&
+        validLabels.length != qty) {
+
       SnackbarHelper.showError(
-        'Please scan or enter GHU label serials for all packages ($qty required).',
-        title: 'GHU Label Serials Required',
+        'Please enter GHU label serials for all $qty packages or leave empty.',
+        title: 'Label Serials Mismatch',
       );
       return false;
     }

@@ -681,13 +681,40 @@
       try {
         final payload = {
           'page': 1,
+          'limit': 10,
+          'sortBy': 'nameCode',
+          'sortOrder': 'asc',
+          'select': {
+            'id': true,
+            'nameCode': true,
+            'itemName': true,
+            'itemCode': true,
+            'itemSubGroupId': true,
+            'workSubGroupId': true,
+            'item': true,
+          },
+          'filters': {
+            'itemSubGroupId': workGroupId,
+            'goodsService': {
+              'codeValue': 'Services',
+            },
+          },
+        };
+        /*
+      try {
+        final payload = {
+          'page': 1,
           'limit': 100,
           'sortBy': 'nameCode',
           'sortOrder': 'asc',
           'filters': {
-            'workSubGroupId': {'equals': workGroupId},
+            'itemSubGroupId': {'equals': workGroupId},
+            'goodsService': {
+              'codeValue': {'equals': 'Services'},
+            },
           },
         };
+        */
         debugPrint('==================== WORK ITEM API CALL ====================');
         debugPrint('URL: ${Endpoints.searchItem()}');
         debugPrint('PAYLOAD: ${jsonEncode(payload)}');
@@ -1448,7 +1475,10 @@
           'sortBy': 'nameCode',
           'sortOrder': 'asc',
           'filters': {
-            'workSubGroupId': {'equals': workGroupId},
+            'itemSubGroupId': {'equals': workGroupId},
+            'goodsService': {
+              'codeValue': {'equals': 'Services'},
+            },
           },
         });
         if (res is Map && res['status'] == 'success') {
@@ -2045,7 +2075,34 @@
 
     Future<void> _fetchWorkGroups() async {
       try {
-        final res = await _repository.searchItemWorkSubGroups({
+        final res = await _repository.searchItemSubGroups({
+          "sortOrder": "asc",
+          "sortBy": "nameCode",
+          "page": 1,
+          "limit": 100,
+          "select": {
+            "id": true,
+            "itemSubGroupName": true,
+            "nameCode": true,
+            "itemGroup": {
+              "select": {
+                "itemGroupName": true,
+              },
+            },
+          },
+          "filters": {
+            "itemGroup": {
+              "itemGroupName": "Fleet Maintenance",
+            },
+          },
+        });
+        if (res is Map && res['status'] == 'success') {
+          workGroups.value = (res['data']?['data'] as List? ?? []).map((e) => Map<String, dynamic>.from(e)).toList();
+        }
+      } catch (_) {}
+    }
+
+    /*
           "page": 0,
           "limit": 25,
           "select": {
@@ -2073,6 +2130,7 @@
       } catch (_) {}
     }
 
+    */
     Future<void> _fetchStores() async {
       try {
         final res = await _repository.searchStores({'page': 1, 'limit': 100});
@@ -3854,7 +3912,7 @@
 
       final wg = workGroups.firstWhereOrNull((g) => g['id']?.toString() == val);
       final subGroup = wg?['itemWorkSubGroup'] ?? {};
-      manualSelectedWorkGroupLabel.value = subGroup['codeValue']?.toString() ?? wg?['codeValue']?.toString() ?? '';
+      manualSelectedWorkGroupLabel.value = wg?['nameCode']?.toString() ?? wg?['itemSubGroupName']?.toString() ?? subGroup['codeValue']?.toString() ?? wg?['codeValue']?.toString() ?? '';
 
       fetchManualWorkItems(manualSelectedWorkGroupId.value);
     }
@@ -3871,7 +3929,12 @@
           'limit': 100,
           'sortBy': 'nameCode',
           'sortOrder': 'asc',
-          'filters': {'workSubGroupId': {'equals': workGroupId}}
+          'filters': {
+            'itemSubGroupId': {'equals': workGroupId},
+            'goodsService': {
+              'codeValue': {'equals': 'Services'},
+            },
+          }
         });
         if (res is Map && res['status'] == 'success') {
           final list = res['data']?['data'] as List? ?? [];
@@ -4101,7 +4164,7 @@
       if (manualSelectedWorkGroupId.value.isEmpty) {
         showCommonDialog(
           title: 'Required Field',
-          message: 'Work Group selection is required.',
+          message: 'Item Sub Group selection is required.',
           isError: true,
         );
         return false;

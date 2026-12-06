@@ -30,8 +30,10 @@ class EmptyTripController extends GetxController with PaginationMixin<EmptyTripM
   var selectedDestination = ''.obs;
   var selectedRouteId = ''.obs;
   var selectedRouteName = ''.obs;
+  final Rxn<Map<String, dynamic>> selectedRouteData = Rxn<Map<String, dynamic>>();
   var routeKm = Rxn<int>();
   var selectedTripSheetId = ''.obs;
+  final Rxn<Map<String, dynamic>> selectedTripSheetData = Rxn<Map<String, dynamic>>();
   var selectedVehicleId = ''.obs;
   var vehicleTypeId = ''.obs;
   var vehicleTypeName = ''.obs;
@@ -126,6 +128,7 @@ class EmptyTripController extends GetxController with PaginationMixin<EmptyTripM
   void _resetRouteSelection() {
     selectedRouteId.value = '';
     selectedRouteName.value = '';
+    selectedRouteData.value = null;
     routeKm.value = null;
     routeKmController.clear();
   }
@@ -144,6 +147,7 @@ class EmptyTripController extends GetxController with PaginationMixin<EmptyTripM
   void onRouteOptionSelected(Map<String, dynamic> route) {
     selectedRouteId.value = route['id']?.toString() ?? '';
     selectedRouteName.value = route['name']?.toString() ?? '';
+    selectedRouteData.value = route;
     routeKm.value = _parseInt(route['routeKm'] ?? route['googleKm']);
     routeKmController.text = routeKm.value?.toString() ?? '';
   }
@@ -154,6 +158,7 @@ class EmptyTripController extends GetxController with PaginationMixin<EmptyTripM
 
   void onTripSheetOptionSelected(Map<String, dynamic> ts) {
     selectedTripSheetId.value = ts['id']?.toString() ?? '';
+    selectedTripSheetData.value = ts;
     selectedVehicleId.value = (ts['vehicleId'] ?? ts['vehicle']?['id'])?.toString() ?? '';
     selectedDriverId.value = (ts['driverId'] ?? ts['driver']?['id'])?.toString() ?? '';
     driverName.value = ts['driver']?['nameCode'] ?? '';
@@ -225,8 +230,10 @@ class EmptyTripController extends GetxController with PaginationMixin<EmptyTripM
         } catch (e) {
           debugPrint("Error refreshing planning list: $e");
         }
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showSuccess(isEditMode.value ? "Trip updated successfully" : "Trip allocated successfully");
+        SnackbarHelper.showSuccess(
+          isEditMode.value ? "Trip updated successfully" : "Trip allocated successfully",
+          title: "Success",
+        );
         resetForm(forceClear: true);
       } else {
         showCommonDialog(title: "Error", message: response?['message'] ?? "Failed to save trip", isError: true);
@@ -243,16 +250,19 @@ class EmptyTripController extends GetxController with PaginationMixin<EmptyTripM
     try {
       final response = await _repository.cancelTrip(id);
       if (response != null && response['status'] == 'success') {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showSuccess(response['message'] ?? "Trip cancelled successfully");
+        SnackbarHelper.showSuccess(
+          response['message'] ?? "Trip cancelled successfully",
+          title: "Success",
+        );
         refreshList();
       } else {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showError(response?['message'] ?? "Failed to cancel trip");
+        SnackbarHelper.showError(
+          response?['message'] ?? "Failed to cancel trip",
+          title: "Error",
+        );
       }
     } catch (e) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError("Network Error: ${e.toString()}");
+      SnackbarHelper.showError("Network Error: ${e.toString()}", title: "Error");
     } finally {
       isLoading.value = false;
     }
@@ -264,16 +274,19 @@ class EmptyTripController extends GetxController with PaginationMixin<EmptyTripM
       final response = await _repository.releaseTrip(id);
 
       if (response != null && response['status'] == 'success') {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showSuccess(response['message'] ?? "Trip released successfully");
+        SnackbarHelper.showSuccess(
+          response['message'] ?? "Trip released successfully",
+          title: "Success",
+        );
         refreshList();
       } else {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showError(response?['message'] ?? "Failed to release trip");
+        SnackbarHelper.showError(
+          response?['message'] ?? "Failed to release trip",
+          title: "Error",
+        );
       }
     } catch (e) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError("Network Error: ${e.toString()}");
+      SnackbarHelper.showError("Network Error: ${e.toString()}", title: "Error");
     } finally {
       isLoading.value = false;
     }
@@ -284,16 +297,19 @@ class EmptyTripController extends GetxController with PaginationMixin<EmptyTripM
     try {
       final response = await _repository.setTripStartDate(id, date, remark);
       if (response != null && response['status'] == 'success') {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showSuccess(response['message'] ?? "Start date updated successfully");
+        SnackbarHelper.showSuccess(
+          response['message'] ?? "Start date updated successfully",
+          title: "Success",
+        );
         refreshList();
       } else {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showError(response?['message'] ?? "Failed to set start date");
+        SnackbarHelper.showError(
+          response?['message'] ?? "Failed to set start date",
+          title: "Error",
+        );
       }
     } catch (e) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError("Network Error: ${e.toString()}");
+      SnackbarHelper.showError("Network Error: ${e.toString()}", title: "Error");
     } finally {
       isLoading.value = false;
     }
@@ -304,16 +320,19 @@ class EmptyTripController extends GetxController with PaginationMixin<EmptyTripM
     try {
       final response = await _repository.setTripEndDate(id, date, remark);
       if (response != null && response['status'] == 'success') {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showSuccess(response['message'] ?? "End date updated successfully");
+        SnackbarHelper.showSuccess(
+          response['message'] ?? "End date updated successfully",
+          title: "Success",
+        );
         refreshList();
       } else {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showError(response?['message'] ?? "Failed to set end date");
+        SnackbarHelper.showError(
+          response?['message'] ?? "Failed to set end date",
+          title: "Error",
+        );
       }
     } catch (e) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError("Network Error: ${e.toString()}");
+      SnackbarHelper.showError("Network Error: ${e.toString()}", title: "Error");
     } finally {
       isLoading.value = false;
     }
@@ -328,8 +347,7 @@ class EmptyTripController extends GetxController with PaginationMixin<EmptyTripM
         selectedTrip.value = model;
         _populateFieldsFromModel(model);
       } else {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showError("Failed to load details");
+        SnackbarHelper.showError("Failed to load details", title: "Error");
       }
     } catch (e) {
       debugPrint("Error fetching details: $e");
@@ -353,8 +371,10 @@ class EmptyTripController extends GetxController with PaginationMixin<EmptyTripM
     selectedDestination.value = trip.destination ?? '';
     selectedRouteId.value = trip.route?.id ?? '';
     selectedRouteName.value = trip.routeName ?? trip.route?.name ?? '';
+    selectedRouteData.value = trip.route?.toJson();
     routeKm.value = trip.routeKm?.toInt();
     selectedTripSheetId.value = trip.tripSheet?.id ?? '';
+    selectedTripSheetData.value = trip.tripSheet?.toJson();
     selectedVehicleId.value = trip.vehicle?.id ?? '';
 
     final vTypeId = trip.vehicle?.vehicleTypeId ?? '';
@@ -405,8 +425,10 @@ class EmptyTripController extends GetxController with PaginationMixin<EmptyTripM
     selectedDestination.value = '';
     selectedRouteId.value = '';
     selectedRouteName.value = '';
+    selectedRouteData.value = null;
     routeKm.value = null;
     selectedTripSheetId.value = '';
+    selectedTripSheetData.value = null;
     selectedVehicleId.value = '';
     vehicleTypeId.value = '';
     vehicleTypeName.value = '';

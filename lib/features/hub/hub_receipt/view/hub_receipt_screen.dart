@@ -9,6 +9,7 @@ import 'package:transportation/core/widgets/dropdowns/lazy_mockup_searchable_dro
 import 'package:transportation/core/widgets/dropdowns/searchable_dropdown.dart';
 import 'package:transportation/core/widgets/inputs/custom_text_field.dart';
 import 'package:transportation/core/widgets/dialogs/common_form_dialog.dart';
+import 'package:transportation/core/utils/snackbar_helper.dart';
 import '../controller/hub_receipt_controller.dart';
 import '../model/hub_receipt_model.dart';
 
@@ -872,7 +873,7 @@ class HubReceiptScreen extends GetView<HubReceiptController> {
                       text: 'Confirm',
                       onPressed: () {
                         if (remarkController.text.trim().isEmpty) {
-                          Get.snackbar('Alert', 'Please enter remarks', backgroundColor: Colors.orange.withValues(alpha: 0.1));
+                          SnackbarHelper.showWarning('Please enter remarks', title: 'Warning');
                           return;
                         }
                         controller.submitDamage(
@@ -929,17 +930,14 @@ class HubReceiptScreen extends GetView<HubReceiptController> {
         if (!controller.selectedGhuIds.contains(item.id)) {
           controller.toggleSelection(item.id!);
         }
-        Get.snackbar(
-          'Matched',
+        SnackbarHelper.showSuccess(
           'GHU $scannedCode matched.',
-          backgroundColor: Colors.green.withValues(alpha: 0.1),
+          title: 'Success',
         );
       } else {
-        Get.snackbar(
-          'Mismatch',
+        SnackbarHelper.showError(
           'Wrong GHU Scanned!\nExpected: "$expectedCode"\nScanned: "$scannedCode"',
-          backgroundColor: Colors.red.withValues(alpha: 0.1),
-          duration: const Duration(seconds: 4),
+          title: 'Error',
         );
       }
     }

@@ -154,7 +154,7 @@ class ChatBotController extends GetxController {
       if (available) {
         isListening.value = true;
       } else {
-        SnackbarHelper.showError('Speech recognition not available');
+        SnackbarHelper.showError('Speech recognition not available', title: "Error");
       }
     }
   }
@@ -214,7 +214,7 @@ class ChatBotController extends GetxController {
       }
     } catch (e) {
       if (isLoadMore) _historyPage--;
-      SnackbarHelper.showError('Failed to load history: $e');
+      SnackbarHelper.showError('Failed to load history: $e', title: "Error");
     } finally {
       isLoadingHistory.value = false;
       isFetchingMoreHistory.value = false;
@@ -261,6 +261,7 @@ class ChatBotController extends GetxController {
     }
     SnackbarHelper.showError(
       errorMsg.isNotEmpty ? errorMsg : "Service is not available right now.",
+      title: "Error",
     );
   }
 
@@ -407,7 +408,7 @@ class ChatBotController extends GetxController {
         selectedAttachmentName.value = image.name;
       }
     } catch (e) {
-      SnackbarHelper.showError('Failed to pick image: $e');
+      SnackbarHelper.showError('Failed to pick image: $e', title: "Error");
     }
     showAttachmentMenu.value = false;
   }
@@ -419,7 +420,7 @@ class ChatBotController extends GetxController {
         selectedAttachmentName.value = file.name;
       }
     } catch (e) {
-      SnackbarHelper.showError('Failed to pick file: $e');
+      SnackbarHelper.showError('Failed to pick file: $e', title: "Error");
     }
     showAttachmentMenu.value = false;
   }
@@ -460,7 +461,7 @@ class ChatBotController extends GetxController {
         }
       }
     } catch (e) {
-      SnackbarHelper.showError('Failed to load session details: $e');
+      SnackbarHelper.showError('Failed to load session details: $e', title: "Error");
     } finally {
       isSendingMessage.value = false;
       _scrollToBottom(isForce: true);

@@ -111,10 +111,12 @@ class BookingRequestRepository {
                 "select": {
                   "codeValue": true,
                 }
-              }
+              },
+              "attachments": true,
             }
           },
           "trips": true,
+          "attachments": true,
           "bookingJobs": {
             "include": {
               "bookingTask": {

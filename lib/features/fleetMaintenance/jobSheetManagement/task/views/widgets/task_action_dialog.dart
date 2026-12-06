@@ -114,13 +114,11 @@ class _TaskActionDialogState extends State<TaskActionDialog> {
                   final successMsg = await widget.onSubmit(widget.id, formattedDt, remarksCtrl.text);
                   if (Get.isDialogOpen ?? false) Get.back();
                   if (successMsg != null) {
-                    SnackbarHelper.clearAll();
-                    SnackbarHelper.showSuccess(successMsg);
+                    SnackbarHelper.showSuccess(successMsg, title: "Success");
                   }
                 } catch (e) {
                   if (Get.isDialogOpen ?? false) Get.back();
-                  SnackbarHelper.clearAll();
-                  SnackbarHelper.showError(e.toString());
+                  SnackbarHelper.showError(e.toString(), title: "Error");
                 }
               },
         content: Column(

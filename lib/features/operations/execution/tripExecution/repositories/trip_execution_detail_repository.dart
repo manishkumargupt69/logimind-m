@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:transportation/core/services/api/api_service.dart';
+import 'package:transportation/core/utils/id_utils.dart';
 import 'package:transportation/core/services/api/endpoints.dart';
 import '../filter/trip_execution_detail_filter.dart';
 import '../models/trip_execution_detail_model.dart';
@@ -90,6 +92,7 @@ class TripExecutionDetailRepository {
     required DateTime eventDateTime,
     required String remarks,
     required List<Map<String, dynamic>> items,
+    String? bayId,
   }) async {
     try {
       final payload = TripExecutionDetailFilter.buildBatchCnEventsPayload(
@@ -99,6 +102,7 @@ class TripExecutionDetailRepository {
         eventDateTime: eventDateTime,
         remarks: remarks,
         items: items,
+        bayId: bayId,
       );
 
       dynamic response;
@@ -391,7 +395,49 @@ class TripExecutionDetailRepository {
         } else if (data is List) {
           itemsList = data;
         }
-        return itemsList.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        final List<Map<String, dynamic>> result = [];
+        for (final raw in itemsList) {
+          if (raw is! Map) continue;
+          final id = (raw['id'] ?? '').toString();
+          final docTypeId = (raw['documentTypeId'] ?? id).toString();
+          final cat = raw['category'];
+
+          if (cat is List && cat.isNotEmpty) {
+            for (final c in cat) {
+              final name = c.toString().trim();
+              if (name.isNotEmpty) {
+                result.add({
+                  'id': id,
+                  'documentTypeId': docTypeId,
+                  'code': name,
+                  'name': name,
+                });
+              }
+            }
+          } else if (cat is String && cat.trim().isNotEmpty) {
+            final split = cat.split(RegExp(r'[\r\n,]+'));
+            for (final s in split) {
+              final name = s.trim();
+              if (name.isNotEmpty) {
+                result.add({
+                  'id': id,
+                  'documentTypeId': docTypeId,
+                  'code': name,
+                  'name': name,
+                });
+              }
+            }
+          } else {
+            final name = (raw['name'] ?? raw['code'] ?? 'POD').toString().trim();
+            result.add({
+              'id': id,
+              'documentTypeId': docTypeId,
+              'code': name,
+              'name': name,
+            });
+          }
+        }
+        return result;
       }
       return [];
     } catch (e) {
@@ -413,35 +459,26 @@ class TripExecutionDetailRepository {
     required List<File> files,
   }) async {
     try {
-      final now = DateTime.now();
+      final filesMetaList = <Map<String, dynamic>>[];
+      final multipartFiles = <MultipartFilePath>[];
 
-      final filesMeta = files.asMap().entries.map((entry) {
-        final idx = entry.key;
-        final uniqueId = DateFormat('yyyyMMddHHmmssSSS').format(now.add(Duration(milliseconds: idx)));
-        return {
-          "id": documentTypeId,
+      for (int i = 0; i < files.length; i++) {
+        final file = files[i];
+        final uniqueId = IdUtils.generateUuid();
+        final rawFileName = file.path.split(Platform.pathSeparator).last;
+        final prefixedFileName = '${uniqueId}_$rawFileName';
+        final metaId = documentTypeId.trim().isNotEmpty ? documentTypeId : IdUtils.generate19CharId();
+
+        filesMetaList.add({
+          "id": metaId,
           "documentType": documentTypeCode.isNotEmpty ? documentTypeCode : "POD",
           "documentNumber": documentNumber,
           "description": description,
           "uniqueId": uniqueId,
           "cnNumber": cnNumber,
-        };
-      }).toList();
+        });
 
-      final dataMap = {
-        "podOk": podOk,
-        "podStatus": podOk ? "OK" : "NOT OK",
-        "remarks": remarks.isNotEmpty ? remarks : null,
-      };
-
-      final fields = <String, String>{
-        "filesMeta": jsonEncode(filesMeta),
-        "data": jsonEncode(dataMap),
-      };
-
-      final multipartFiles = <MultipartFilePath>[];
-      for (final file in files) {
-        final ext = file.path.split('.').last.toLowerCase();
+        final ext = rawFileName.split('.').last.toLowerCase();
         MediaType? mediaType;
         if (ext == 'jpg' || ext == 'jpeg') {
           mediaType = MediaType('image', 'jpeg');
@@ -450,16 +487,27 @@ class TripExecutionDetailRepository {
         } else if (ext == 'pdf') {
           mediaType = MediaType('application', 'pdf');
         }
-        final filename = file.path.split(Platform.pathSeparator).last;
+
         multipartFiles.add(
           MultipartFilePath(
             field: 'files',
             path: file.path,
-            filename: filename,
+            filename: prefixedFileName,
             contentType: mediaType,
           ),
         );
       }
+
+      final dataMap = {
+        "podOk": podOk,
+        "podStatus": podOk ? "OK" : "NOT OK",
+        "remarks": remarks.isNotEmpty ? remarks : null,
+      };
+
+      final fields = <String, String>{
+        "filesMeta": jsonEncode(filesMetaList.length == 1 ? filesMetaList.first : filesMetaList),
+        "data": jsonEncode(dataMap),
+      };
 
       final uri = Endpoints.gcPodStatus(cnId);
       final response = await _apiService.putMultipartFromPaths(
@@ -580,6 +628,42 @@ class TripExecutionDetailRepository {
     } catch (e) {
       debugPrint('TripExecutionDetailRepository.submitRescheduleLocation error: $e');
       return (isSuccess: false, message: 'Error rescheduling route segment: $e');
+    }
+  }
+
+  /// Adds a trip event and sub-event to a trip.
+  Future<({bool isSuccess, String message})> addTripEvent({
+    required String tripId,
+    required String eventId,
+    String? subEventId,
+    required DateTime eventDate,
+    String remark = '',
+  }) async {
+    try {
+      final payload = <String, dynamic>{
+        'tripId': tripId,
+        'eventId': eventId,
+        if (subEventId != null && subEventId.isNotEmpty) 'subEventId': subEventId,
+        'eventDate': eventDate.toUtc().toIso8601String(),
+        'remark': remark.trim(),
+      };
+
+      final response = await _apiService.postJson(Endpoints.addTripEvent(), payload);
+
+      if (response != null &&
+          (response['status'] == 'success' ||
+              response['success'] == true ||
+              response['data'] != null ||
+              response['message']?.toString().toLowerCase().contains('success') == true)) {
+        final msg = response['message']?.toString() ?? 'Trip event and sub-event added successfully.';
+        return (isSuccess: true, message: msg);
+      } else {
+        final msg = response?['message']?.toString() ?? 'Failed to add trip event.';
+        return (isSuccess: false, message: msg);
+      }
+    } catch (e) {
+      debugPrint('TripExecutionDetailRepository.addTripEvent error: $e');
+      return (isSuccess: false, message: 'Failed to add trip event: ${e.toString()}');
     }
   }
 

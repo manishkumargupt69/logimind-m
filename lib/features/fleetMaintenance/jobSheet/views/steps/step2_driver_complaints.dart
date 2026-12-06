@@ -102,7 +102,7 @@ class Step2DriverComplaints extends GetView<JobSheetFormController> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        buildField('Work Group', c.selectedWorkGroupLabel.value.isNotEmpty ? c.selectedWorkGroupLabel.value : 'General'),
+                        buildField('Item Sub Group', c.selectedWorkGroupLabel.value.isNotEmpty ? c.selectedWorkGroupLabel.value : 'General'),
                         const SizedBox(height: 12),
                         buildField('Work Item', c.selectedWorkItemLabel.value.isNotEmpty ? c.selectedWorkItemLabel.value : '—'),
                         const SizedBox(height: 12),
@@ -567,21 +567,45 @@ class Step2DriverComplaints extends GetView<JobSheetFormController> {
 
         Obx(
               () => LazyMockupSearchableDropdown<String>(
-            label: 'Work Group',
-            hint: 'Select Work Group',
+            label: 'Item Sub Group',
+            hint: 'Select Item Sub Group',
             value: controller.formSelectedWorkGroupId.value.isEmpty
                 ? null
                 : controller.formSelectedWorkGroupId.value,
-            endpoint: Endpoints.searchItemWorkSubGroup(),
-            optionLabel: 'itemWorkSubGroup.codeValue',
+            endpoint: Endpoints.searchItemSubGroup(),
+            optionLabel: 'nameCode',
             optionValue: 'id',
-            labelField: 'itemWorkSubGroup.codeValue',
+            labelField: 'nameCode',
             autoSort: false,
             selectedOptionData:
             controller.formSelectedWorkGroupId.value.isEmpty
                 ? null
                 : {
               'id': controller.formSelectedWorkGroupId.value,
+              'nameCode': controller.formSelectedWorkGroupLabel.value,
+            },
+            payload: const {
+              "sortOrder": "asc",
+              "sortBy": "nameCode",
+              "page": 1,
+              "limit": 10,
+              "select": {
+                "id": true,
+                "itemSubGroupName": true,
+                "nameCode": true,
+                "itemGroup": {
+                  "select": {
+                    "itemGroupName": true,
+                  },
+                },
+              },
+              "filters": {
+                "itemGroup": {
+                  "itemGroupName": "Fleet Maintenance",
+                },
+              },
+            },
+            /*
               'itemWorkSubGroup': {
                 'codeValue':
                 controller.formSelectedWorkGroupLabel.value,
@@ -609,12 +633,14 @@ class Step2DriverComplaints extends GetView<JobSheetFormController> {
                 },
               },
             },
+            */
             onChanged: (val) {},
             onOptionSelected: (opt) {
               final mappingId = opt?['id']?.toString() ?? '';
               controller.formSelectedWorkGroupId.value = mappingId;
               controller.formSelectedWorkGroupLabel.value =
-                  opt?['itemWorkSubGroup']?['codeValue']?.toString() ??
+                  opt?['nameCode']?.toString() ??
+                  opt?['itemSubGroupName']?.toString() ??
                       '';
               controller.formSelectedWorkItemId.value = '';
               controller.formSelectedWorkItemLabel.value = '';
@@ -662,7 +688,7 @@ class Step2DriverComplaints extends GetView<JobSheetFormController> {
                 ),
                 payload: {
                   "page": 1,
-                  "limit": 100,
+                  "limit": 10,
                   "sortBy": "nameCode",
                   "sortOrder": "asc",
                   "select": {
@@ -670,9 +696,21 @@ class Step2DriverComplaints extends GetView<JobSheetFormController> {
                     "nameCode": true,
                     "itemName": true,
                     "itemCode": true,
+                    "itemSubGroupId": true,
+                    "workSubGroupId": true,
+                    "item": true,
                   },
                   "filters": {
-                    "workSubGroupId": {
+                    "itemSubGroupId": controller.formSelectedWorkGroupId.value,
+                    "goodsService": {
+                      "codeValue": "Services",
+                    },
+                  },
+                },
+                /*
+                  },
+                  "filters": {
+                    "itemSubGroupId": {
                       "equals": controller.formSelectedWorkGroupId.value,
                     },
                     "goodsService": {
@@ -682,6 +720,7 @@ class Step2DriverComplaints extends GetView<JobSheetFormController> {
                     },
                   },
                 },
+                */
                 onChanged: (List<String> values) {
                   controller.formSelectedWorkItemId.value = values.join(', ');
                 },

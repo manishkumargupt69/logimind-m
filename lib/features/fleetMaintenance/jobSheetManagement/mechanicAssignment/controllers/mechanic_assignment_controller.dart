@@ -159,16 +159,16 @@ class MechanicAssignmentController extends GetxController
         clearAssignment();
         selectedJobSheetIds.clear();
         Get.back();
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
 
         if (selectedWorkItem.value != null) {
           refreshList();
         }
       } else {
-        SnackbarHelper.showError(result.message);
+        SnackbarHelper.showError(result.message, title: "Error");
       }
     } catch (e) {
-      SnackbarHelper.showError(e.toString());
+      SnackbarHelper.showError(e.toString(), title: "Error");
     } finally {
       isSubmitting.value = false;
     }
@@ -190,16 +190,16 @@ class MechanicAssignmentController extends GetxController
         selectedJobSheetIdForFAB.value = null;
         selectedMechanicsForFAB.clear();
         Get.back();
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
 
         if (selectedWorkItem.value != null) {
           refreshList();
         }
       } else {
-        SnackbarHelper.showError(result.message);
+        SnackbarHelper.showError(result.message, title: "Error");
       }
     } catch (e) {
-      SnackbarHelper.showError(e.toString());
+      SnackbarHelper.showError(e.toString(), title: "Error");
     } finally {
       isSubmitting.value = false;
     }
@@ -208,7 +208,7 @@ class MechanicAssignmentController extends GetxController
   Future<void> submitReassignment(JobSheetWorkItem item, String reason) async {
     final mechanicId = selectedMechanicInSheet.value?.id;
     if (mechanicId == null || mechanicId.isEmpty) {
-      SnackbarHelper.showError("Please select a mechanic");
+      SnackbarHelper.showError("Please select a mechanic", title: "Error");
       return;
     }
 
@@ -224,15 +224,15 @@ class MechanicAssignmentController extends GetxController
         selectedJobSheetIds.clear();
         selectedMechanicInSheet.value = null;
         Get.back();
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
         if (selectedWorkItem.value != null) {
           refreshList();
         }
       } else {
-        SnackbarHelper.showError(result.message);
+        SnackbarHelper.showError(result.message, title: "Error");
       }
     } catch (e) {
-      SnackbarHelper.showError(e.toString());
+      SnackbarHelper.showError(e.toString(), title: "Error");
     } finally {
       isSubmitting.value = false;
     }

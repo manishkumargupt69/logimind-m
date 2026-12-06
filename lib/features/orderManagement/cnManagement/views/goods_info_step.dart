@@ -82,7 +82,9 @@ class GoodsInfoStep extends StatelessWidget {
                       ),
                     );
                   }),
-                    Row(
+                  Obx(() {
+                    final isConfirmed = controller.isConfirmed;
+                    return Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         ElevatedButton.icon(
@@ -104,32 +106,35 @@ class GoodsInfoStep extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            controller.clearShipmentForm();
-                            _showShipmentFormDialog(context, controller);
-                          },
-                          icon: const Icon(Icons.add, size: 14),
-                          label: const Text(
-                            'Add Shipment',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.08),
-                            foregroundColor: theme.colorScheme.primary,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              side: BorderSide(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
+                        if (!isConfirmed) ...[
+                          const SizedBox(width: 8),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              controller.clearShipmentForm();
+                              _showShipmentFormDialog(context, controller);
+                            },
+                            icon: const Icon(Icons.add, size: 14),
+                            label: const Text(
+                              'Add Shipment',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.08),
+                              foregroundColor: theme.colorScheme.primary,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                side: BorderSide(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
-                    ),
+                    );
+                  }),
                 ],
               ),
               const SizedBox(height: 12),
@@ -610,6 +615,7 @@ class GoodsInfoStep extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isEditing = editIndex != null;
+    controller.fetchPrePrintedStatus();
 
     showDialog(
       context: context,
@@ -1189,11 +1195,11 @@ class GoodsInfoStep extends StatelessWidget {
                                     if (!added) return;
 
                                     // Toast notification confirming addition
-                                    SnackbarHelper.clearAll();
                                     SnackbarHelper.showSuccess(
                                       wasEditing
                                           ? 'Shipment updated successfully.'
                                           : 'Shipment added successfully.',
+                                      title: "Success",
                                     );
                                   },
                                 style: ElevatedButton.styleFrom(
@@ -1226,11 +1232,11 @@ class GoodsInfoStep extends StatelessWidget {
                                     Navigator.pop(context); // Close the dialog
 
                                     // Toast notification confirming addition
-                                    SnackbarHelper.clearAll();
                                     SnackbarHelper.showSuccess(
                                       wasEditing
                                           ? 'Shipment updated successfully.'
                                           : 'Shipment added successfully.',
+                                      title: "Success",
                                     );
                                   },
                                 style: ElevatedButton.styleFrom(
@@ -1814,7 +1820,6 @@ List<GhuPrintLabelData> _collectAllLabels(CnFormController controller) {
 void _printAllGhuLabels(BuildContext context, CnFormController controller) {
   final labels = _collectAllLabels(controller);
   if (labels.isEmpty) {
-    SnackbarHelper.clearAll();
     SnackbarHelper.showWarning(
       'Label serials will be automatically generated upon submission.',
       title: 'No Labels to Print',
@@ -1827,7 +1832,6 @@ void _printAllGhuLabels(BuildContext context, CnFormController controller) {
 void _printSingleShipmentLabels(BuildContext context, CnFormController controller, Map<String, dynamic> s) {
   final labels = _collectShipmentLabels(controller, s);
   if (labels.isEmpty) {
-    SnackbarHelper.clearAll();
     SnackbarHelper.showWarning(
       'Label serials will be automatically generated upon submission.',
       title: 'No Labels to Print',
@@ -2449,6 +2453,20 @@ class _GhuLabelSerialsField extends StatelessWidget {
   });
 
   void _openDialog(BuildContext context) async {
+    if (!controller.isCustomerPrePrinted.value) {
+      final rawLabels = controller.ghuLabelSerials
+          .map(_extractLabelSerial)
+          .where((s) => s.isNotEmpty)
+          .toList();
+      final currentQty = int.tryParse(controller.ghuQtyController.text) ?? 1;
+      _showGhuLabelsDialog(
+        context,
+        labels: rawLabels,
+        requiredQty: currentQty,
+        controller: controller,
+      );
+      return;
+    }
     int currentQty = 1;
     FocusScope.of(context).unfocus();
     currentQty = int.tryParse(controller.ghuQtyController.text) ?? 1;
@@ -2483,6 +2501,7 @@ class _GhuLabelSerialsField extends StatelessWidget {
     return SizedBox(
       width: width,
       child: Obx(() {
+        final isPrePrinted = controller.isCustomerPrePrinted.value;
         final serials = controller.ghuLabelSerials;
         final count = serials.length;
         final hasSerials = serials.isNotEmpty && serials.any((s) => s.isNotEmpty);
@@ -2501,10 +2520,6 @@ class _GhuLabelSerialsField extends StatelessWidget {
                       letterSpacing: 1.1,
                       color: theme.colorScheme.primary,
                     ),
-                  ),
-                  TextSpan(
-                    text: ' *',
-                    style: TextStyle(color: theme.colorScheme.error, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -2545,7 +2560,9 @@ class _GhuLabelSerialsField extends StatelessWidget {
                             child: Text(
                               hasSerials
                                   ? '$count Label${count > 1 ? 's' : ''} Added'
-                                  : 'Tap to scan/enter labels',
+                                  : (!isPrePrinted
+                                      ? 'Auto-generated upon submission'
+                                      : 'Tap to scan/enter labels'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
@@ -2558,7 +2575,7 @@ class _GhuLabelSerialsField extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    if (hasSerials)
+                    if (hasSerials || !isPrePrinted)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(

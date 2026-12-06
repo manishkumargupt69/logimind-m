@@ -15,6 +15,7 @@ class MechanicTask {
   final String? workItemId;
   final String? createdAt;
   final TaskStatus? status;
+  final TaskWorkSubGroup? workSubGroup;
   final TaskWorkItem? workItem;
   final TaskJobSheet? jobSheet;
 
@@ -35,6 +36,7 @@ class MechanicTask {
     this.workItemId,
     this.createdAt,
     this.status,
+    this.workSubGroup,
     this.workItem,
     this.jobSheet,
   });
@@ -59,6 +61,9 @@ class MechanicTask {
       status: json['status'] != null && json['status'] is Map<String, dynamic>
           ? TaskStatus.fromJson(json['status'])
           : null,
+      workSubGroup: json['workSubGroup'] != null && json['workSubGroup'] is Map<String, dynamic>
+          ? TaskWorkSubGroup.fromJson(json['workSubGroup'])
+          : null,
       workItem: json['workItem'] != null && json['workItem'] is Map<String, dynamic>
           ? TaskWorkItem.fromJson(json['workItem'])
           : null,
@@ -67,6 +72,24 @@ class MechanicTask {
           : null,
     );
   }
+}
+
+class TaskWorkSubGroup {
+  final String? id;
+  final String? itemSubGroupName;
+  final String? nameCode;
+
+  TaskWorkSubGroup({
+    this.id,
+    this.itemSubGroupName,
+    this.nameCode,
+  });
+
+  factory TaskWorkSubGroup.fromJson(Map<String, dynamic> json) => TaskWorkSubGroup(
+        id: json['id']?.toString(),
+        itemSubGroupName: json['itemSubGroupName']?.toString(),
+        nameCode: json['nameCode']?.toString(),
+      );
 }
 
 class TaskStatus {

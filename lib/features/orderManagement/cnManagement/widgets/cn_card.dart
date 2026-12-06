@@ -13,6 +13,7 @@ import '../../../../core/services/api/endpoints.dart';
 import '../filter/cn_filter.dart';
 import '../views/goods_info_step.dart';
 import 'cn_deps_details_dialog.dart';
+import 'cn_upload_pod_dialog.dart';
 import 'cn_confirm_helper.dart';
 import '../repositories/cn_repository.dart';
 import '../../../../routes/app_pages.dart';
@@ -310,6 +311,10 @@ class CnCard extends StatelessWidget {
                     }
                   } else if (value == 'add_trip') {
                     _handleAddTrip(context, id, number, item);
+                  } else if (value == 'pod') {
+                    if (id.isNotEmpty) {
+                      showCnUploadPodDialog(context, cnId: id, cnNumber: number);
+                    }
                   } else if (value == 'visibility') {
                     if (number.isNotEmpty && number != 'No CN') {
                       Get.toNamed(
@@ -449,6 +454,25 @@ class CnCard extends StatelessWidget {
                           SizedBox(width: 8),
                           Text(
                             'Visibility',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (id.isNotEmpty)
+                    const PopupMenuItem<String>(
+                      value: 'pod',
+                      height: 38,
+                      child: Row(
+                        children: [
+                          Icon(Icons.assignment_turned_in_outlined, size: 16, color: Color(0xFF0D9488)),
+                          SizedBox(width: 8),
+                          Text(
+                            'POD',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
@@ -932,7 +956,6 @@ class CnCard extends StatelessWidget {
         }
 
         if (labels.isEmpty) {
-          SnackbarHelper.clearAll();
           SnackbarHelper.showWarning(
             'No label serials found for this CN.',
             title: 'No Labels to Print',

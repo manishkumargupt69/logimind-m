@@ -179,9 +179,8 @@ class ReceiveDialogController extends GetxController {
       );
 
       if (result.isSuccess) {
-        SnackbarHelper.clearAll();
         StnControllerUtils.refreshAllStnControllers();
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
         return true;
       } else {
         SnackbarHelper.clearAll();

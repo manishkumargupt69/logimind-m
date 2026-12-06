@@ -204,16 +204,14 @@ class TyreManagementController extends GetxController {
         vehicleDetails.value = vehicleResponse.data?.data;
         await _fetchTyreModelConfigure();
       } else {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showError(vehicleResponse?.message ?? 'Failed to load vehicle details');
+        SnackbarHelper.showError(vehicleResponse?.message ?? 'Failed to load vehicle details', title: "Error");
         vehicleDetails.value = null;
         configuredPositions.clear();
         _cachedAxles.clear();
         _cachedStepneys.clear();
       }
     } catch (e) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError('An error occurred: $e');
+      SnackbarHelper.showError('An error occurred: $e', title: "Error");
       vehicleDetails.value = null;
       configuredPositions.clear();
       _cachedAxles.clear();
@@ -501,14 +499,12 @@ class TyreManagementController extends GetxController {
     final mode = managementMode.value;
 
     if (mode == 'Issue' && !slot.isEmpty) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showWarning('Switch to RECEIPT tab to remove this tyre.');
+      SnackbarHelper.showWarning('Switch to RECEIPT tab to remove this tyre.', title: "Warning");
       return;
     }
 
     if (mode == 'Receipt' && slot.isEmpty) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showWarning('Switch to ISSUE tab to install a tyre here.');
+      SnackbarHelper.showWarning('Switch to ISSUE tab to install a tyre here.', title: "Warning");
       return;
     }
 
@@ -572,13 +568,11 @@ class TyreManagementController extends GetxController {
 
   bool validateSelections() {
     if (selectedLocationId.value.isEmpty) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showWarning('Please select location before issuing tyres.');
+      SnackbarHelper.showWarning('Please select location before issuing tyres.', title: "Warning");
       return false;
     }
     if (selectedStoreId.value.isEmpty) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showWarning('Please select store before issuing tyres.');
+      SnackbarHelper.showWarning('Please select store before issuing tyres.', title: "Warning");
       return false;
     }
     if (selectedSlots.isEmpty) return false;
@@ -586,8 +580,7 @@ class TyreManagementController extends GetxController {
       final key = slot.slotKey;
       final data = selectedTyresData[key];
       if (data == null || data['tyreId'] == null || data['tyreId'].toString().isEmpty) {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showWarning('Please select a tyre for position: ${slot.position.wheelPosition?.codeValue}');
+        SnackbarHelper.showWarning('Please select a tyre for position: ${slot.position.wheelPosition?.codeValue}', title: "Warning");
         return false;
       }
     }
@@ -597,8 +590,7 @@ class TyreManagementController extends GetxController {
         .where((id) => id != null && id.isNotEmpty)
         .toList();
     if (tyreIds.length != tyreIds.toSet().length) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showWarning('The same tyre serial cannot be issued to multiple positions.');
+      SnackbarHelper.showWarning('The same tyre serial cannot be issued to multiple positions.', title: "Warning");
       return false;
     }
     return true;
@@ -606,18 +598,15 @@ class TyreManagementController extends GetxController {
 
   bool validateReceiptSelections() {
     if (selectedLocationId.value.isEmpty) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showWarning('Please select location before receipting tyres.');
+      SnackbarHelper.showWarning('Please select location before receipting tyres.', title: "Warning");
       return false;
     }
     if (selectedStoreId.value.isEmpty) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showWarning('Please select store before receipting tyres.');
+      SnackbarHelper.showWarning('Please select store before receipting tyres.', title: "Warning");
       return false;
     }
     if (selectedSlots.isEmpty) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showWarning('No tyre slots selected for receipt.');
+      SnackbarHelper.showWarning('No tyre slots selected for receipt.', title: "Warning");
       return false;
     }
     for (var slot in selectedSlots) {
@@ -625,14 +614,12 @@ class TyreManagementController extends GetxController {
       final data = selectedTyresData[key];
       final statusId = data?['inventoryStatusId']?.toString() ?? defaultInventoryStatusId.value;
       if (statusId.isEmpty) {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showWarning('Please select inventory status for position: ${slot.position.wheelPosition?.codeValue}');
+        SnackbarHelper.showWarning('Please select inventory status for position: ${slot.position.wheelPosition?.codeValue}', title: "Warning");
         return false;
       }
       final depth = (data?['currentDepth'] as num?)?.toDouble();
       if (depth == null || depth < 0) {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showWarning('Please enter a valid non-negative NSD depth for position: ${slot.position.wheelPosition?.codeValue}');
+        SnackbarHelper.showWarning('Please enter a valid non-negative NSD depth for position: ${slot.position.wheelPosition?.codeValue}', title: "Warning");
         return false;
       }
     }
@@ -700,8 +687,7 @@ class TyreManagementController extends GetxController {
       final response = await _repository.issueMultipleTyres(payload);
 
       if (response != null && response['status'] == 'success') {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showSuccess('Tyres issued successfully');
+        SnackbarHelper.showSuccess('Tyres issued successfully', title: "Success");
         selectedSlots.clear();
         selectedTyresData.clear();
         fetchVehicleDetails(selectedVehicleId.value);
@@ -715,13 +701,11 @@ class TyreManagementController extends GetxController {
             errMsg = response['message'].toString();
           }
         }
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showError(errMsg);
+        SnackbarHelper.showError(errMsg, title: "Error");
         return false;
       }
     } catch (e) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError('An error occurred: $e');
+      SnackbarHelper.showError('An error occurred: $e', title: "Error");
       return false;
     } finally {
       isLoading.value = false;
@@ -755,8 +739,7 @@ class TyreManagementController extends GetxController {
       final response = await _repository.receiptMultipleTyres(payload);
 
       if (response != null && response['status'] == 'success') {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showSuccess('Tyres receipted successfully');
+        SnackbarHelper.showSuccess('Tyres receipted successfully', title: "Success");
         selectedSlots.clear();
         selectedTyresData.clear();
         fetchVehicleDetails(selectedVehicleId.value);
@@ -770,13 +753,11 @@ class TyreManagementController extends GetxController {
             errMsg = response['message'].toString();
           }
         }
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showError(errMsg);
+        SnackbarHelper.showError(errMsg, title: "Error");
         return false;
       }
     } catch (e) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError('An error occurred: $e');
+      SnackbarHelper.showError('An error occurred: $e', title: "Error");
       return false;
     } finally {
       isLoading.value = false;

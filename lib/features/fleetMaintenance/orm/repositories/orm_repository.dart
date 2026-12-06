@@ -138,31 +138,38 @@ class OrmRepository {
         'sortOrder': 'asc',
         'sortBy': 'nameCode',
         'filters': {
-          if (itemGroupId.isNotEmpty) 'itemGroupId': itemGroupId,
+          'itemGroupId': itemGroupId.isNotEmpty
+              ? itemGroupId
+              : '23628e71-77af-4e5c-8973-4e3561df61f3',
         },
         'select': {
           'nameCode': true,
           'id': true,
-          'itemGroupId': true,
         },
         'page': 1,
         'limit': 10,
       };
 
   static Map<String, dynamic> buildPartItemPayload(String subGroupId) => {
-        'sortBy': 'nameCode',
         'sortOrder': 'asc',
+        'sortBy': 'nameCode',
         'select': {
-          'nameCode': true,
           'id': true,
-          'itemGroupId': true,
-          'itemSubGroupId': true,
+          'nameCode': true,
         },
         'filters': {
-          'itemSubGroupId': subGroupId,
+          'itemSubGroupId': subGroupId.isNotEmpty
+              ? subGroupId
+              : '2c25f644-5b9a-495d-9add-7517575ac590',
+          'goodsService': {
+            'codeValue': {
+              'contains': 'Goods',
+              'mode': 'insensitive',
+            },
+          },
         },
         'page': 1,
-        'limit': 100,
+        'limit': 10,
       };
 
   static Map<String, dynamic> buildStoreDropdownPayload(String locationId) => {
@@ -261,7 +268,56 @@ class OrmRepository {
       'limit': limit,
       'sortBy': sortBy,
       'sortOrder': sortOrder,
-      'include': {
+      'select': {
+        'id': true,
+        'ormNumber': true,
+        'ormDate': true,
+        'tripsheetNo': true,
+        'driverName': true,
+        'maintenanceSupervisorName': true,
+        'ormCreationDateTime': true,
+        'ormPlace': true,
+        'approxAmount': true,
+        'approvedAmount': true,
+        'paidByDriver': true,
+        'paidToVendorId': true,
+        'paidAmount': true,
+        'isVendorRegister': true,
+        'registeredVendor': true,
+        'vendorName': true,
+        'vendorAddress': true,
+        'vendorPhone': true,
+        'vendorContactNo': true,
+        'vendorEmail': true,
+        'createdBy': true,
+        'createdAt': true,
+        'driverComments': true,
+        'fleetSupervisorRemarks': true,
+        'maintenanceSupervisorRemarks': true,
+        'verificationRemarks': true,
+        'verifiedBy': true,
+        'parts': {
+          'select': {
+            'itemGroup': {
+              'select': {'nameCode': true, 'itemGroupName': true}
+            },
+            'itemSubGroup': {
+              'select': {'itemSubGroupName': true, 'nameCode': true}
+            },
+            'item': {
+              'select': {'nameCode': true, 'itemName': true}
+            },
+            'lineNo': true,
+            'qty': true,
+            'oldPartsReturnRequired': true,
+            'stockStatus': {
+              'select': {'nameCode': true}
+            },
+            'inventoryStatus': {
+              'select': {'nameCode': true}
+            }
+          }
+        },
         'status': {
           'select': {'codeValue': true}
         },
@@ -274,13 +330,21 @@ class OrmRepository {
         'ormType': {
           'select': {'codeValue': true}
         },
-        'vehicle': true,
-        'workGroup': {
+        'vehicle': {
           'select': {
-            'itemWorkSubGroup': {
-              'select': {'codeValue': true}
+            'vehicleNumber': true,
+            'ownershipType': true,
+            'fleetTraffic': {
+              'select': {
+                'fleetSupervisor': {
+                  'select': {'nameCode': true}
+                }
+              }
             }
           }
+        },
+        'workGroup': {
+          'select': {'id': true, 'itemGroupName': true, 'nameCode': true}
         }
       },
       if (filters != null && filters.isNotEmpty) 'filters': filters,
@@ -487,21 +551,22 @@ class OrmRepository {
 
   Future<List<Map<String, dynamic>>> fetchWorkGroups() async {
     final res = await _apiService.postJson(
-      Endpoints.searchItemWorkSubGroup(),
+      Endpoints.searchItemSubGroup(),
       {
-        'page': 0,
-        'limit': 25,
+        'sortOrder': 'asc',
+        'sortBy': 'createdAt',
+        'page': 1,
+        'limit': 10,
         'select': {
           'id': true,
-          'itemWorkGroupMasterId': true,
-          'itemWorkSubGroup': {
-            'select': {'id': true, 'codeType': true, 'codeValue': true}
+          'itemSubGroupName': true,
+          'nameCode': true,
+          'itemGroup': {
+            'select': {'itemGroupName': true}
           }
         },
         'filters': {
-          'itemWorkGroupMaster': {
-            'itemWorkGroup': {'codeValue': 'Fleet Maintenance'}
-          }
+          'itemGroup': {'itemGroupName': 'Fleet Maintenance'}
         }
       },
     );
@@ -513,18 +578,22 @@ class OrmRepository {
     final res = await _apiService.postJson(
       Endpoints.searchItem(),
       {
-        'page': 1,
-        'limit': 100,
-        'sortBy': 'nameCode',
         'sortOrder': 'asc',
+        'sortBy': 'nameCode',
+        'page': 1,
+        'limit': 10,
         'select': {
           'id': true,
           'nameCode': true,
-          'itemName': true,
-          'itemCode': true,
+          'itemId': true,
+          'itemSubGroupId': true,
+          'workSubGroupId': true,
+          'item': true,
         },
         'filters': {
-          'workSubGroupId': {'equals': workGroupId},
+          'itemSubGroupId': workGroupId.isNotEmpty
+              ? workGroupId
+              : '18b3ba7d-e53e-46a2-84e0-c41f5574bb7f',
         },
       },
     );
@@ -620,15 +689,7 @@ class OrmRepository {
       String itemSubGroupId) async {
     final res = await _apiService.postJson(
       Endpoints.searchItem(),
-      {
-        'page': 1,
-        'limit': 100,
-        'sortBy': 'nameCode',
-        'sortOrder': 'asc',
-        'filters': {
-          'itemSubGroupId': itemSubGroupId,
-        }
-      },
+      buildPartItemPayload(itemSubGroupId),
     );
     return _extractDataList(res);
   }

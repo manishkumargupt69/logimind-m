@@ -505,10 +505,9 @@ class GenerateStockTransferController extends GetxController
       );
 
       if (result.isSuccess) {
-        SnackbarHelper.clearAll();
         Get.back();
         _refreshStockTransferList();
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
       } else {
         SnackbarHelper.clearAll();
         showCommonDialog(title: 'Error', message: result.message, isError: true);
@@ -550,10 +549,9 @@ class GenerateStockTransferController extends GetxController
       );
 
       if (result.isSuccess) {
-        SnackbarHelper.clearAll();
         Get.back();
         _refreshStockTransferList();
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
       } else {
         SnackbarHelper.clearAll();
         showCommonDialog(title: 'Error', message: result.message, isError: true);

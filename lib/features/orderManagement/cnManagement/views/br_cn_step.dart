@@ -304,17 +304,39 @@ class BrCnStep extends StatelessWidget {
       final isBooking = controller.formType.value == FormType.bookingRequest;
       final rawItems = controller.relatedBrCnItems;
 
+      final currentBookingNo = (controller.editingGcNumber.value ?? controller.booking.value ?? '').trim();
       final items = <Map<String, dynamic>>[];
       if (rawItems.isNotEmpty) {
-        items.addAll(rawItems);
-      } else {
-        final bId = controller.selectedBookingId.value ?? '';
-        final bNo = controller.booking.value ?? '';
+        if (isBooking) {
+          // Booking form: ONLY show generated CNs!
+          items.addAll(rawItems.where((it) {
+            final t = it['type']?.toString().toUpperCase() ?? '';
+            final num = it['number']?.toString().trim() ?? '';
+            if (t != 'CN') return false;
+            if (num.isEmpty) return false;
+            if (num.toUpperCase().startsWith('BR')) return false;
+            if (currentBookingNo.isNotEmpty && num == currentBookingNo) return false;
+            return true;
+          }));
+        } else {
+          // CN management form: ONLY show generated bookings!
+          items.addAll(rawItems.where((it) {
+            final t = it['type']?.toString().toUpperCase() ?? '';
+            final num = it['number']?.toString().trim() ?? '';
+            final id = it['id']?.toString().trim() ?? '';
+            if (t != 'BR') return false;
+            if (num.isEmpty && id.isEmpty) return false;
+            return true;
+          }));
+        }
+      } else if (!isBooking) {
+        final bId = controller.selectedBookingId.value?.trim() ?? '';
+        final bNo = controller.booking.value?.trim() ?? '';
         if (bId.isNotEmpty || bNo.isNotEmpty) {
           items.add({
-            'id': bId,
+            'id': bId.isNotEmpty ? bId : bNo,
             'number': bNo.isNotEmpty ? bNo : bId,
-            'type': isBooking ? 'CN' : 'BR',
+            'type': 'BR',
           });
         }
       }

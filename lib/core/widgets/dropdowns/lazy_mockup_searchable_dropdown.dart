@@ -523,7 +523,7 @@ class _DropdownOverlayContentState<T> extends State<_DropdownOverlayContent<T>> 
         ...widget.payload,
       };
       requestPayload['page'] = _page;
-      requestPayload['limit'] = _limit;
+      requestPayload['limit'] = widget.payload['limit'] ?? _limit;
       if (mergedFilters.isNotEmpty) {
         requestPayload['filters'] = mergedFilters;
       }

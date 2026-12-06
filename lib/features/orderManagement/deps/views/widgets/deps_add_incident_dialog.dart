@@ -377,11 +377,11 @@ class _AddIncidentDialogState extends State<AddIncidentDialog>
     if (widget.incidentIndex != null) {
       widget.controller.updateIncident(widget.incidentIndex!, incidentMap);
       Navigator.of(context).pop();
-      SnackbarHelper.showSuccess('Incident updated successfully');
+      SnackbarHelper.showSuccess('Incident updated successfully', title: "Success");
     } else {
       widget.controller.addIncident(incidentMap);
       Navigator.of(context).pop();
-      SnackbarHelper.showSuccess('Incident added successfully');
+      SnackbarHelper.showSuccess('Incident added successfully', title: "Success");
     }
   }
 

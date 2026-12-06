@@ -5,9 +5,13 @@ class HubLoadingResponse {
   HubLoadingResponse({this.data, this.totalRecords});
 
   factory HubLoadingResponse.fromJson(Map<String, dynamic> json) {
+    final list = json['data'] is List
+        ? json['data'] as List
+        : (json['data'] is Map ? json['data']['data'] as List? : null);
     return HubLoadingResponse(
-      data: (json['data'] as List?)?.map((e) => HubLoadingItem.fromJson(e)).toList(),
-      totalRecords: (json['totalRecords'] as num?)?.toInt(),
+      data: list?.map((e) => HubLoadingItem.fromJson(e)).toList(),
+      totalRecords: (json['totalRecords'] as num?)?.toInt() ??
+          (json['data'] is Map ? (json['data']['totalRecords'] as num?)?.toInt() : null),
     );
   }
 }
@@ -15,6 +19,8 @@ class HubLoadingResponse {
 class HubLoadingItem {
   final String? id;
   final String? docNumber;
+  final String? fcNumber;
+  final String? ghuName;
   final String? docType;
   final bool? scan;
   final bool? damage;
@@ -27,8 +33,8 @@ class HubLoadingItem {
   final String? sourceBranchName;
   final String? destinationBranchName;
   final int? totalPackages;
-  final int? totalVolume;
-  final int? totalWeight;
+  final double? totalVolume;
+  final double? totalWeight;
   final List<HubLoadingTransaction>? transactions;
   final LocationInfo? branch;
   final LocationInfo? nextLocation;
@@ -36,6 +42,8 @@ class HubLoadingItem {
   HubLoadingItem({
     this.id,
     this.docNumber,
+    this.fcNumber,
+    this.ghuName,
     this.docType,
     this.scan,
     this.damage,
@@ -56,40 +64,96 @@ class HubLoadingItem {
   });
 
   factory HubLoadingItem.fromJson(Map<String, dynamic> json) {
-    return HubLoadingItem(
-      id: json['id'],
-      docNumber: json['docNumber'],
-      docType: json['docType'],
-      scan: json['scan'],
-      damage: json['damage'],
-      damageRemarks: json['damageRemarks'],
-      customerName: json['customerName'],
-      consignorName: json['consignorName'],
-      consigneeName: json['consigneeName'],
-      consignorAddress: json['consignorAddress'],
-      consigneeAddress: json['consigneeAddress'],
-      sourceBranchName: json['sourceBranchName'],
-      destinationBranchName: json['destinationBranchName'],
-      totalPackages: (json['totalPackages'] as num?)?.toInt(),
-      totalVolume: (json['totalVolume'] as num?)?.toInt(),
-      totalWeight: (json['totalWeight'] as num?)?.toInt(),
-      transactions: (json['transactions'] as List?)
-          ?.map((e) => HubLoadingTransaction.fromJson(
-                e,
-                json['docNumber'],
-                json['branch']?['nameCode'],
-                json['nextLocation']?['nameCode'],
-                json['id'],
-                json['customerName'],
-                json['consignorName'],
-                json['consigneeName'],
-                json['sourceBranchName'],
-                json['destinationBranchName'],
-                (json['totalPackages'] as num?)?.toInt(),
-                (json['totalWeight'] as num?)?.toInt(),
-                (json['totalVolume'] as num?)?.toInt(),
+    final rawTransactions = json['transactions'] as List?;
+    final docNum = json['docNumber']?.toString();
+    final docTp = json['docType']?.toString();
+    final brName = json['branch']?['nameCode']?.toString();
+    final nextLoc = json['nextLocation']?['nameCode']?.toString();
+    final itemId = json['id']?.toString();
+    final custName = json['customerName']?.toString();
+    final cName = json['consignorName']?.toString();
+    final ceName = json['consigneeName']?.toString();
+    final cAddr = json['consignorAddress']?.toString();
+    final ceAddr = json['consigneeAddress']?.toString();
+    final srcBranch = json['sourceBranchName']?.toString();
+    final destBranch = json['destinationBranchName']?.toString();
+    final pkgs = (json['totalPackages'] as num?)?.toInt();
+    final totWt = (json['totalWeight'] as num?)?.toDouble();
+    final totVol = (json['totalVolume'] as num?)?.toDouble();
+
+    List<HubLoadingTransaction> parsedTxns = [];
+    if (rawTransactions != null && rawTransactions.isNotEmpty) {
+      parsedTxns = rawTransactions
+          .map((e) => HubLoadingTransaction.fromJson(
+                e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e),
+                docNumber: docNum,
+                docType: docTp,
+                branchName: brName,
+                nextLocationName: nextLoc,
+                hubCnInvId: itemId,
+                customerName: custName,
+                consignorName: cName,
+                consigneeName: ceName,
+                consignorAddress: cAddr,
+                consigneeAddress: ceAddr,
+                sourceBranchName: srcBranch,
+                destinationBranchName: destBranch,
+                totalPackages: pkgs,
+                parentTotalWeight: totWt,
+                parentTotalVolume: totVol,
               ))
-          .toList(),
+          .toList();
+    } else {
+      // Fallback if item has no transaction array
+      parsedTxns.add(HubLoadingTransaction(
+        id: itemId ?? '',
+        packageNumber: json['ghuName'] ?? docNum ?? '',
+        weight: totWt,
+        volume: totVol,
+        scan: json['scan'] == true,
+        damage: json['damage'] == true,
+        damageRemarks: json['damageRemarks']?.toString(),
+        activityType: 'receipt',
+        remarks: null,
+        bayNumberId: null,
+        docNumber: docNum,
+        docType: docTp,
+        branchName: brName,
+        nextLocationName: nextLoc,
+        hubCnInvId: itemId,
+        customerName: custName,
+        consignorName: cName,
+        consigneeName: ceName,
+        consignorAddress: cAddr,
+        consigneeAddress: ceAddr,
+        sourceBranchName: srcBranch,
+        destinationBranchName: destBranch,
+        totalPackages: pkgs,
+        parentTotalWeight: totWt,
+        parentTotalVolume: totVol,
+      ));
+    }
+
+    return HubLoadingItem(
+      id: itemId,
+      docNumber: docNum,
+      fcNumber: json['fcNumber']?.toString(),
+      ghuName: json['ghuName']?.toString(),
+      docType: docTp,
+      scan: json['scan'] == true,
+      damage: json['damage'] == true,
+      damageRemarks: json['damageRemarks']?.toString(),
+      customerName: custName,
+      consignorName: cName,
+      consigneeName: ceName,
+      consignorAddress: cAddr,
+      consigneeAddress: ceAddr,
+      sourceBranchName: srcBranch,
+      destinationBranchName: destBranch,
+      totalPackages: pkgs,
+      totalVolume: totVol,
+      totalWeight: totWt,
+      transactions: parsedTxns,
       branch: json['branch'] != null ? LocationInfo.fromJson(json['branch']) : null,
       nextLocation: json['nextLocation'] != null ? LocationInfo.fromJson(json['nextLocation']) : null,
     );
@@ -97,45 +161,53 @@ class HubLoadingItem {
 }
 
 class HubLoadingTransaction {
-  final String? id;
+  final String id;
   final String? packageNumber;
-  final int? weight;
-  final int? volume;
-  final bool? scan;
-  final bool? damage;
+  final double? weight;
+  final double? volume;
+  final bool scan;
+  final bool damage;
   final String? damageRemarks;
   final String? activityType;
   final String? remarks;
+  final String? bayNumberId;
   final String? docNumber;
+  final String? docType;
   final String? branchName;
   final String? nextLocationName;
   final String? hubCnInvId;
   final String? customerName;
   final String? consignorName;
   final String? consigneeName;
+  final String? consignorAddress;
+  final String? consigneeAddress;
   final String? sourceBranchName;
   final String? destinationBranchName;
   final int? totalPackages;
-  final int? parentTotalWeight;
-  final int? parentTotalVolume;
+  final double? parentTotalWeight;
+  final double? parentTotalVolume;
 
   HubLoadingTransaction({
-    this.id,
+    required this.id,
     this.packageNumber,
     this.weight,
     this.volume,
-    this.scan,
-    this.damage,
+    this.scan = false,
+    this.damage = false,
     this.damageRemarks,
     this.activityType,
     this.remarks,
+    this.bayNumberId,
     this.docNumber,
+    this.docType,
     this.branchName,
     this.nextLocationName,
     this.hubCnInvId,
     this.customerName,
     this.consignorName,
     this.consigneeName,
+    this.consignorAddress,
+    this.consigneeAddress,
     this.sourceBranchName,
     this.destinationBranchName,
     this.totalPackages,
@@ -144,37 +216,45 @@ class HubLoadingTransaction {
   });
 
   factory HubLoadingTransaction.fromJson(
-    Map<String, dynamic> json,
+    Map<String, dynamic> json, {
     String? docNumber,
+    String? docType,
     String? branchName,
     String? nextLocationName,
     String? hubCnInvId,
     String? customerName,
     String? consignorName,
     String? consigneeName,
+    String? consignorAddress,
+    String? consigneeAddress,
     String? sourceBranchName,
     String? destinationBranchName,
     int? totalPackages,
-    int? parentTotalWeight,
-    int? parentTotalVolume,
-  ) {
+    double? parentTotalWeight,
+    double? parentTotalVolume,
+  }) {
+    final txnId = json['id']?.toString() ?? '${hubCnInvId ?? ""}_${json['packageNumber'] ?? ""}';
     return HubLoadingTransaction(
-      id: json['id'],
-      packageNumber: json['packageNumber'],
-      weight: (json['weight'] as num?)?.toInt(),
-      volume: (json['volume'] as num?)?.toInt(),
-      scan: json['scan'],
-      damage: json['damage'],
-      damageRemarks: json['damageRemarks'],
-      activityType: json['activityType'],
-      remarks: json['remarks'],
+      id: txnId,
+      packageNumber: json['packageNumber']?.toString(),
+      weight: (json['weight'] as num?)?.toDouble() ?? parentTotalWeight,
+      volume: (json['volume'] as num?)?.toDouble() ?? parentTotalVolume,
+      scan: json['scan'] == true,
+      damage: json['damage'] == true,
+      damageRemarks: json['damageRemarks']?.toString(),
+      activityType: json['activityType']?.toString(),
+      remarks: json['remarks']?.toString(),
+      bayNumberId: json['bayNumberId']?.toString(),
       docNumber: docNumber,
+      docType: docType,
       branchName: branchName,
       nextLocationName: nextLocationName,
       hubCnInvId: hubCnInvId,
       customerName: customerName,
       consignorName: consignorName,
       consigneeName: consigneeName,
+      consignorAddress: consignorAddress,
+      consigneeAddress: consigneeAddress,
       sourceBranchName: sourceBranchName,
       destinationBranchName: destinationBranchName,
       totalPackages: totalPackages,
@@ -184,8 +264,8 @@ class HubLoadingTransaction {
   }
 
   String get status {
-    if (damage == true) return 'Damaged';
-    if (scan == true) return 'Scanned';
+    if (damage) return 'Damaged';
+    if (scan) return 'Scanned';
     return 'Eligible';
   }
 }
@@ -197,7 +277,7 @@ class LocationInfo {
 
   factory LocationInfo.fromJson(Map<String, dynamic> json) {
     return LocationInfo(
-      nameCode: json['nameCode'],
+      nameCode: json['nameCode']?.toString(),
     );
   }
 }

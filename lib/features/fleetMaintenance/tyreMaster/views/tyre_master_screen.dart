@@ -431,7 +431,7 @@ class TyreMasterScreen extends GetView<TyreMasterController> {
               bool hasError = false;
               if (selectedStatusId.value.isEmpty) {
                 hasError = true;
-                SnackbarHelper.showError("Please select an inventory status");
+                SnackbarHelper.showError("Please select an inventory status", title: "Error");
               }
               if (remarksController.text.trim().isEmpty) {
                 remarksError.value = "Remarks are mandatory";
@@ -448,7 +448,7 @@ class TyreMasterScreen extends GetView<TyreMasterController> {
                 isSubmitting.value = false;
                 if (success) {
                   Get.back();
-                  SnackbarHelper.showSuccess('Inventory status updated successfully');
+                  SnackbarHelper.showSuccess('Inventory status updated successfully', title: "Success");
                 }
               }
             },

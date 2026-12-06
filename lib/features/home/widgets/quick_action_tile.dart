@@ -155,6 +155,10 @@ class MenuNavigationHelper {
     final lower = keyword.toLowerCase();
 
     // 1. Explicit priority overrides
+    if (lower.contains('work transfer') || lower.contains('mechanic work transfer') || (routeLink != null && (routeLink.contains('mechanicWorkTransfer') || routeLink.contains('mechanic-work-transfer')))) {
+      Get.toNamed(AppRoutes.mechanicWorkTransfer);
+      return;
+    }
     if (lower.contains('gate pass') || lower.contains('gatepass') || (routeLink != null && routeLink.contains('gate-pass'))) {
       Get.toNamed(AppRoutes.gatePass);
       return;
@@ -206,6 +210,8 @@ class MenuNavigationHelper {
       fallback = AppRoutes.tyreJobSheet;
     } else if (lower.contains('jobsheet')) {
       fallback = AppRoutes.jobSheet;
+    } else if (lower.contains('mechanic work transfer') || lower.contains('work transfer')) {
+      fallback = AppRoutes.mechanicWorkTransfer;
     } else if (lower.contains('work assignment') || lower.contains('mechanic')) {
       fallback = AppRoutes.mechanicAssignment;
     } else if (lower.contains('work item history') || lower.contains('last work')) {

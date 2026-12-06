@@ -36,7 +36,7 @@ class TripExecutionHistoryDialog extends StatefulWidget {
 
   const TripExecutionHistoryDialog({
     super.key,
-    required this.routeSegments,
+    this.routeSegments = const [],
     this.tripEvents,
   });
 
@@ -125,11 +125,13 @@ class _TripExecutionHistoryDialogState extends State<TripExecutionHistoryDialog>
     // Fallback to top-level tripEvents if items is empty
     if (items.isEmpty && widget.tripEvents != null && widget.tripEvents!.isNotEmpty) {
       int seq = 1;
-      for (final te in widget.tripEvents!) {
-        if (te is Map) {
+      for (final rawTe in widget.tripEvents!) {
+        final Map? te = rawTe is Map ? rawTe : (rawTe is dynamic && rawTe.raw is Map ? rawTe.raw as Map : null);
+        if (te != null) {
           final eventType = te['eventCode']?.toString() ??
-              te['eventName']?.toString() ??
-              'EVENT';
+              (te['eventName'] is Map ? (te['eventName']['codeValue'] ?? te['eventName']['nameCode'])?.toString() : te['eventName']?.toString()) ??
+              (te['event'] is Map ? te['event']['nameCode']?.toString() : null) ??
+              'EVENT';
           final eventDateStr = te['eventDate']?.toString() ?? te['createdAt']?.toString();
           DateTime? dt;
           if (eventDateStr != null && eventDateStr.isNotEmpty) {

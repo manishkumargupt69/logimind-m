@@ -1,14 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:transportation/core/services/api/api_service.dart';
 import 'package:transportation/core/services/api/endpoints.dart';
 import 'package:transportation/core/utils/snackbar_helper.dart';
-import 'package:transportation/core/utils/camera/camera_service.dart';
-import 'package:transportation/core/widgets/media/custom_gallery.dart';
-import 'package:transportation/core/utils/permissions/permission_handler.dart';
 import 'package:transportation/core/enums/form_type.dart';
 
 mixin CnDocumentsMixin on GetxController {
@@ -50,7 +49,6 @@ mixin CnDocumentsMixin on GetxController {
       };
 
       final response = await _apiService.postJson(uri, body);
-
 
       final raw = (response?['data']?['data'] as List?) ?? const [];
       final options = <Map<String, dynamic>>[];
@@ -132,92 +130,147 @@ mixin CnDocumentsMixin on GetxController {
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Theme.of(ctx).scaffoldBackgroundColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Upload Files',
-              style: Theme.of(
-                ctx,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+            const Text(
+              'Select Upload Source',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1E293B),
+              ),
+            ),
+            const SizedBox(height: 16),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                _buildPickerOption(ctx, Icons.camera_alt, 'Camera', () async {
-                  Navigator.pop(ctx);
-                  if (await AppPermissionHandler().requestCameraPermission()) {
-                    if (ctx.mounted) {
-                      final file = await CameraService.openCustomCamera(ctx);
-                      if (file != null) {
-                        documentFiles.add(file);
-                        update();
-                      }
-                    }
-                  }
-                }),
-                _buildPickerOption(
-                  ctx,
-                  Icons.photo_library,
-                  'Gallery',
-                      () async {
-                    Navigator.pop(ctx);
-                    if (await AppPermissionHandler()
-                        .requestGalleryPermission()) {
-                      if (ctx.mounted) {
-                        final file = await Navigator.push<File>(
-                          ctx,
-                          MaterialPageRoute(
-                            builder: (_) => const CustomGalleryPage(),
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _pickDocumentFromCamera();
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0FDF4),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFBBF7D0)),
+                      ),
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.camera_alt_rounded, size: 36, color: Color(0xFF16A34A)),
+                          SizedBox(height: 8),
+                          Text(
+                            'Camera',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF15803D),
+                            ),
                           ),
-                        );
-                        if (file != null) {
-                          documentFiles.add(file);
-                          update();
-                        }
-                      }
-                    }
-                  },
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _pickDocumentFromFiles();
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                      ),
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.folder_open_rounded, size: 36, color: Color(0xFF2563EB)),
+                          SizedBox(height: 8),
+                          Text(
+                            'Files / Gallery',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF1D4ED8),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildPickerOption(
-      BuildContext context,
-      IconData icon,
-      String label,
-      VoidCallback onTap,
-      ) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, size: 32, color: Theme.of(context).primaryColor),
-            const SizedBox(height: 8),
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
-          ],
-        ),
-      ),
-    );
+  Future<void> _pickDocumentFromCamera() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 80,
+      );
+      if (picked != null) {
+        documentFiles.add(File(picked.path));
+        update();
+      }
+    } catch (e) {
+      debugPrint('Camera capture error: $e');
+      SnackbarHelper.showError('Failed to capture photo: $e');
+    }
+  }
+
+  Future<void> _pickDocumentFromFiles() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        allowMultiple: true,
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+      );
+      if (result != null && result.files.isNotEmpty) {
+        final newFiles = result.files
+            .where((f) => f.path != null)
+            .map((f) => File(f.path!))
+            .toList();
+        documentFiles.addAll(newFiles);
+        update();
+      }
+    } catch (e) {
+      debugPrint('File pick error: $e');
+      SnackbarHelper.showError('Failed to pick file: $e');
+    }
   }
 
   void removePickedDocumentFile(int index) {
@@ -258,7 +311,7 @@ mixin CnDocumentsMixin on GetxController {
             '';
 
     final localFiles = documentFiles.map((f) {
-      final name = f.path.split('/').last;
+      final name = f.path.split(Platform.pathSeparator).last;
       final Map<String, dynamic> entry = {'path': f.path, 'name': name};
       try {
         entry['size'] = f.lengthSync();
@@ -295,13 +348,76 @@ mixin CnDocumentsMixin on GetxController {
     update();
   }
 
+  List<Map<String, dynamic>> buildRetainedFilesList() {
+    final retained = <Map<String, dynamic>>[];
+    final seenIds = <String>{};
+
+    for (final doc in documents) {
+      final docNumber = doc['documentNumber'];
+      final docType = doc['transactionDocumentId'] ?? doc['transactionDocument'];
+      final description = doc['description'];
+      final rawFiles = doc['files'];
+      bool addedFromFiles = false;
+
+      if (rawFiles is List) {
+        for (final f in rawFiles) {
+          if (f is Map) {
+            final fid = f['id']?.toString() ?? '';
+            if (fid.isNotEmpty &&
+                fid.length > 15 &&
+                !documentsToDelete.contains(fid) &&
+                seenIds.add(fid)) {
+              retained.add({
+                'id': fid,
+                'documentNumber': docNumber,
+                'documentType': docType,
+                'description': description,
+              });
+              addedFromFiles = true;
+            }
+          }
+        }
+      }
+
+      if (!addedFromFiles) {
+        final id = doc['id']?.toString() ?? '';
+        if (id.isNotEmpty &&
+            id.length > 15 &&
+            !documentsToDelete.contains(id) &&
+            seenIds.add(id)) {
+          retained.add({
+            'id': id,
+            'documentNumber': docNumber,
+            'documentType': docType,
+            'description': description,
+          });
+        }
+      }
+    }
+
+    return retained;
+  }
+
   void removeDocument(int index) {
     if (index < 0 || index >= documents.length) return;
     final doc = documents[index];
     final id = doc['id']?.toString() ?? '';
     // If it is a persistent database ID (UUID), track it for backend deletion
     if (id.isNotEmpty && id.length > 15) {
-      documentsToDelete.add(id);
+      if (!documentsToDelete.contains(id)) {
+        documentsToDelete.add(id);
+      }
+    }
+    final rawFiles = doc['files'];
+    if (rawFiles is List) {
+      for (final f in rawFiles) {
+        if (f is Map) {
+          final fid = f['id']?.toString() ?? '';
+          if (fid.isNotEmpty && fid.length > 15 && !documentsToDelete.contains(fid)) {
+            documentsToDelete.add(fid);
+          }
+        }
+      }
     }
     if (editingDocumentIndex.value == index) {
       clearDocumentForm();
@@ -311,8 +427,6 @@ mixin CnDocumentsMixin on GetxController {
     documents.removeAt(index);
     update();
   }
-
-
 
   void editDocument(int index) {
     if (index < 0 || index >= documents.length) return;
@@ -343,6 +457,9 @@ mixin CnDocumentsMixin on GetxController {
   }
 
   Future<void> deleteAttachment(String fileId) async {
+    if (fileId.length > 15 && !documentsToDelete.contains(fileId)) {
+      documentsToDelete.add(fileId);
+    }
     try {
       final uri = Uri.parse('${Endpoints.baseUrl}/document/delete/$fileId');
       final body = {'id': fileId};

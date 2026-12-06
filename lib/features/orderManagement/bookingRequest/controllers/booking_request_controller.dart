@@ -113,16 +113,16 @@ class BookingRequestController extends GetxController
       if (Get.isDialogOpen ?? false) Get.back();
 
       if (result.isSuccess) {
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
         await refreshList();
         return true;
       } else {
-        SnackbarHelper.showError(result.message);
+        SnackbarHelper.showError(result.message, title: "Error");
         return false;
       }
     } catch (e) {
       if (Get.isDialogOpen ?? false) Get.back();
-      SnackbarHelper.showError(e.toString());
+      SnackbarHelper.showError(e.toString(), title: "Error");
       return false;
     } finally {
       isConfirming.value = false;

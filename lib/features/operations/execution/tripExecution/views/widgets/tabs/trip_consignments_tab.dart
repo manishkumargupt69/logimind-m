@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:transportation/core/widgets/widgets.dart';
 import '../../../controllers/trip_execution_detail_controller.dart';
 import '../../../models/trip_execution_detail_model.dart';
@@ -120,7 +121,7 @@ class TripConsignmentsTab extends StatelessWidget {
         color: typeColor,
       ),
       actions: [
-        if (isDone && !isStepDone) ...[
+        if (isDone) ...[
           CommonItemCardIconButton(
             icon: Icons.warning_amber_rounded,
             backgroundColor: const Color(0xFFFEF3C7),
@@ -191,6 +192,11 @@ class TripConsignmentsTab extends StatelessWidget {
           // GHU Details Table displaying labelSerials associated with this CN
           _buildGhuDetailsTable(cn, ghuSerials),
 
+          // POD Details Card (if POD uploaded / available for this consignment)
+          if (_hasUploadedPod(segment, cn)) ...[
+            _buildPodDetailsCard(cn, segment),
+          ],
+
           // Action Buttons: DEPS History and Load/Unload on the same line
           const SizedBox(height: 10),
           if (isPartial) ...[
@@ -242,7 +248,7 @@ class TripConsignmentsTab extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (!isStepDone) ...[
+                  if (!isStepDone && !cn.isUnload) ...[
                     InkWell(
                       onTap: () => onOpenCnDialog(segment, cn),
                       child: const Padding(
@@ -593,10 +599,10 @@ class TripConsignmentsTab extends StatelessWidget {
   }
 
   bool _canShowUploadPod(TripRouteSegmentItem segment, TripConsignmentItem cn) {
-    if (controller.isSegmentFinished(segment)) return false;
-    if (!cn.isUnload) return false;
-    if (_hasUploadedPod(segment, cn)) return false;
-    if (controller.isHubOrBranchLocation(segment)) return false;
+    return cn.isUnload;
+
+
+
     return true;
   }
 
@@ -647,8 +653,11 @@ class TripConsignmentsTab extends StatelessWidget {
       }
 
       // 5. Nested GC object check
-      if (raw['gc'] is Map) {
-        final gc = raw['gc'] as Map;
+      final gc = (raw['goodsConsignment'] is Map)
+          ? raw['goodsConsignment'] as Map
+          : (raw['gc'] is Map ? raw['gc'] as Map : null);
+      if (gc != null) {
+
         final gcPodId = gc['podStatusId']?.toString().trim();
         if (gcPodId != null && gcPodId.isNotEmpty && gcPodId != 'null') {
           return true;
@@ -674,6 +683,297 @@ class TripConsignmentsTab extends StatelessWidget {
     }
 
     return false;
+  }
+
+  Map<String, dynamic>? _extractPodInfo(TripConsignmentItem cn, TripRouteSegmentItem segment) {
+    String? podStatus;
+    String? remarks;
+    List attachmentsList = [];
+
+    final raw = cn.rawData;
+    if (raw is Map) {
+      final gc = (raw['goodsConsignment'] is Map)
+          ? raw['goodsConsignment'] as Map
+          : (raw['gc'] is Map ? raw['gc'] as Map : null);
+
+      if (gc != null && gc['podStatus'] != null) {
+        podStatus = gc['podStatus']?.toString().trim();
+      }
+      podStatus ??= raw['podStatus']?.toString().trim();
+
+      remarks = gc?['remarks']?.toString() ?? raw['remarks']?.toString();
+      if (remarks == 'null') remarks = null;
+
+      if (gc != null && gc['attachments'] is List && (gc['attachments'] as List).isNotEmpty) {
+        attachmentsList = gc['attachments'];
+      } else if (gc != null && gc['uploadedDocuments'] is List && (gc['uploadedDocuments'] as List).isNotEmpty) {
+        attachmentsList = gc['uploadedDocuments'];
+      } else if (raw['attachments'] is List && (raw['attachments'] as List).isNotEmpty) {
+        attachmentsList = raw['attachments'];
+      } else if (raw['uploadedDocuments'] is List && (raw['uploadedDocuments'] as List).isNotEmpty) {
+        attachmentsList = raw['uploadedDocuments'];
+      }
+    }
+
+    if (attachmentsList.isEmpty) {
+      for (final ev in segment.operationEvents) {
+        if (ev.cnNumber == cn.cnNumber && ev.podDocuments.isNotEmpty) {
+          attachmentsList = ev.podDocuments;
+          podStatus ??= 'OK';
+          break;
+        }
+      }
+    }
+
+    if (podStatus == null && attachmentsList.isEmpty) {
+      if (_hasUploadedPod(segment, cn)) {
+        podStatus = 'OK';
+      } else {
+        return null;
+      }
+    }
+
+    return {
+      'status': (podStatus != null && podStatus != 'null' && podStatus.isNotEmpty) ? podStatus : 'OK',
+      'remarks': remarks,
+      'attachments': attachmentsList,
+    };
+  }
+
+  void _showAttachmentPreview(String url, String title) {
+    if (url.isEmpty) return;
+    Get.dialog(
+      Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            InteractiveViewer(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  url,
+                  fit: BoxFit.contain,
+                  loadingBuilder: (_, child, progress) => progress == null
+                      ? child
+                      : const Center(
+                          child: CircularProgressIndicator(color: Colors.white),
+                        ),
+                  errorBuilder: (_, __, ___) => Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.broken_image_outlined, size: 48, color: Colors.grey),
+                        const SizedBox(height: 8),
+                        Text(
+                          title.isNotEmpty ? title : 'Image preview unavailable',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              right: 0,
+              child: GestureDetector(
+                onTap: () => Get.back(),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: const BoxDecoration(
+                    color: Colors.black54,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.close, color: Colors.white, size: 20),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPodDetailsCard(TripConsignmentItem cn, TripRouteSegmentItem segment) {
+    final podInfo = _extractPodInfo(cn, segment);
+    if (podInfo == null) return const SizedBox.shrink();
+
+    final status = podInfo['status'] as String? ?? 'OK';
+    final remarks = podInfo['remarks'] as String?;
+    final attachments = podInfo['attachments'] as List? ?? [];
+    final isOk = status.toUpperCase() == 'OK';
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'POD Details',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1E293B),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                ),
+                child: const Text(
+                  'Submitted',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF059669),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Text(
+                'Status: ',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+              Text(
+                status,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: isOk ? const Color(0xFF047857) : const Color(0xFFDC2626),
+                ),
+              ),
+              if (remarks != null && remarks.trim().isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '•  $remarks',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF64748B),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (attachments.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: attachments.map((att) {
+                  if (att is! Map) return const SizedBox.shrink();
+                  final url = (att['attachmentUrl'] ?? att['url'] ?? att['signedUrl'] ?? '').toString();
+                  final docNum = (att['documentNumber'] ?? '').toString();
+                  final docType = (att['documentType'] ?? '').toString().trim();
+                  final isImg = url.toLowerCase().contains('.jpg') ||
+                      url.toLowerCase().contains('.jpeg') ||
+                      url.toLowerCase().contains('.png') ||
+                      url.contains('image');
+
+                  return Container(
+                    margin: const EdgeInsets.only(right: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        InkWell(
+                          onTap: url.isNotEmpty
+                              ? () => _showAttachmentPreview(url, docNum.isNotEmpty ? docNum : docType)
+                              : null,
+                          borderRadius: BorderRadius.circular(6),
+                          child: Container(
+                            width: 60,
+                            height: 60,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: const Color(0xFFCBD5E1)),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(5),
+                              child: isImg && url.isNotEmpty
+                                  ? Image.network(
+                                      url,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.image_not_supported_outlined,
+                                        size: 24,
+                                        color: Color(0xFF94A3B8),
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.description_outlined,
+                                      size: 28,
+                                      color: Color(0xFF64748B),
+                                    ),
+                            ),
+                          ),
+                        ),
+                        if (docNum.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            docNum,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF334155),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                        if (docType.isNotEmpty) ...[
+                          Text(
+                            docType,
+                            style: const TextStyle(
+                              fontSize: 9,
+                              color: Color(0xFF64748B),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _buildItemStatTile({

@@ -188,21 +188,9 @@ class BidPendingScreen extends StatelessWidget {
     }
 
     if (error != null) {
-      Get.snackbar(
-        'Error',
-        error,
-        backgroundColor: Colors.red.shade600,
-        colorText: Colors.white,
-        snackPosition: SnackPosition.TOP,
-      );
+      SnackbarHelper.showError(error, title: "Error");
     } else {
-      Get.snackbar(
-        'Success',
-        'Marked as interested successfully.',
-        backgroundColor: const Color(0xFF059669),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.TOP,
-      );
+      SnackbarHelper.showSuccess('Marked as interested successfully.', title: "Success");
     }
   }
 }

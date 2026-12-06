@@ -1,16 +1,21 @@
+import 'package:transportation/core/utils/crypto/app_secrets.dart';
+
 class MapConstants {
   MapConstants._();
 
-  /// Primary API key for Ola Maps Directions/Routing.
-  /// Configurable via `--dart-define=OLA_MAPS_API_KEY=...` at build time.
-  static const String olaMapsApiKey = String.fromEnvironment(
-    'OLA_MAPS_API_KEY',
-    defaultValue: '4x7VDkY21b4pOhhG6EPkljSQ5AnpptLGIrsRvE36',
-  );
+  static const String _cliOlaKey = String.fromEnvironment('OLA_MAPS_API_KEY');
 
-  /// Fallback keys in case primary key quota is exceeded.
-  static const List<String> fallbackApiKeys = [
-    '4x7VDkY21b4pOhhG6EPkljSQ5AnpptL',
-    '4x7VDkY21b4pOhhG6EPkljSQ5AnpRvE36',
-  ];
+  /// Primary API key for Ola Maps.
+  /// Reads from `.env` automatically; `--dart-define=OLA_MAPS_API_KEY=...` overrides if passed.
+  static String get olaMapsApiKey =>
+      _cliOlaKey.isNotEmpty ? _cliOlaKey : AppSecrets.olaMapsApiKey;
+
+  /// Optional fallback keys from `.env` in case primary key quota is exceeded.
+  static List<String> get fallbackApiKeys => AppSecrets.olaMapsFallbackKeys;
+
+  /// Non-empty list of all configured Ola Maps API keys (primary + fallbacks).
+  static List<String> get allApiKeys => [
+        if (olaMapsApiKey.isNotEmpty) olaMapsApiKey,
+        ...fallbackApiKeys,
+      ];
 }

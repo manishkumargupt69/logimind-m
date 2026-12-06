@@ -106,23 +106,46 @@ class Step4WorkList extends GetView<JobSheetFormController> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         LazyMockupSearchableDropdown<String>(
-                          label: 'WORK GROUP',
+                          label: 'ITEM SUB GROUP',
                           isRequired: true,
-                          hint: 'Select Work Group',
+                          hint: 'Select Item Sub Group',
                           value: controller.manualSelectedWorkGroupId.value.isEmpty
                               ? null
                               : controller.manualSelectedWorkGroupId.value,
-                          endpoint: Endpoints.searchItemWorkSubGroup(),
-                          optionLabel: 'itemWorkSubGroup.codeValue',
+                          endpoint: Endpoints.searchItemSubGroup(),
+                          optionLabel: 'nameCode',
                           optionValue: 'id',
-                          labelField: 'itemWorkSubGroup.codeValue',
+                          labelField: 'nameCode',
                           autoSort: false,
                           selectedOptionData: controller.manualSelectedWorkGroupId.value.isEmpty
                               ? null
                               : {
                             'id': controller.manualSelectedWorkGroupId.value,
-                            'itemWorkSubGroup': {
-                              'codeValue': controller.manualSelectedWorkGroupLabel.value,
+                            'nameCode': controller.manualSelectedWorkGroupLabel.value,
+                          },
+                          payload: const {
+                            "sortOrder": "asc",
+                            "sortBy": "nameCode",
+                            "page": 1,
+                            "limit": 10,
+                            "select": {
+                              "id": true,
+                              "itemSubGroupName": true,
+                              "nameCode": true,
+                              "itemGroup": {
+                                "select": {
+                                  "itemGroupName": true,
+                                },
+                              },
+                            },
+                            "filters": {
+                              "itemGroup": {
+                                "itemGroupName": "Fleet Maintenance",
+                              },
+                            },
+                          },
+                          /*
+
                             },
                           },
                           payload: const {
@@ -130,7 +153,8 @@ class Step4WorkList extends GetView<JobSheetFormController> {
                             "limit": 100,
                             "select": {
                               "id": true,
-                              "itemWorkGroupMasterId": true,
+                              // test multi
+                              // line
                               "itemWorkSubGroup": {
                                 "select": {
                                   "id": true,
@@ -145,7 +169,16 @@ class Step4WorkList extends GetView<JobSheetFormController> {
                               },
                             },
                           },
+                          */
                           onChanged: (val) => controller.onManualWorkGroupChanged(val),
+                          onOptionSelected: (opt) {
+                            if (opt != null) {
+                              controller.manualSelectedWorkGroupLabel.value =
+                                  opt['nameCode']?.toString() ??
+                                  opt['itemSubGroupName']?.toString() ??
+                                  '';
+                            }
+                          },
                         ),
                         const SizedBox(height: 12),
 
@@ -194,11 +227,28 @@ class Step4WorkList extends GetView<JobSheetFormController> {
                                 ),
                                 payload: {
                                   "page": 1,
-                                  "limit": 100,
+                                  "limit": 10,
                                   "sortBy": "nameCode",
                                   "sortOrder": "asc",
+                                  "select": {
+                                    "id": true,
+                                    "nameCode": true,
+                                    "itemName": true,
+                                    "itemCode": true,
+                                    "itemSubGroupId": true,
+                                    "workSubGroupId": true,
+                                    "item": true,
+                                  },
                                   "filters": {
-                                    "workSubGroupId": {
+                                    "itemSubGroupId": controller.manualSelectedWorkGroupId.value,
+                                    "goodsService": {
+                                      "codeValue": "Services",
+                                    },
+                                  },
+                                },
+                                /*
+                                  "filters": {
+                                    "itemSubGroupId": {
                                       "equals": controller.manualSelectedWorkGroupId.value,
                                     },
                                     "goodsService": {
@@ -208,6 +258,7 @@ class Step4WorkList extends GetView<JobSheetFormController> {
                                     },
                                   },
                                 },
+                                */
                                 onChanged: (val) {
                                   controller.manualSelectedWorkItemId.value = val?.join(', ') ?? '';
                                 },
@@ -337,7 +388,7 @@ class Step4WorkList extends GetView<JobSheetFormController> {
                                     if (controller.manualSelectedWorkGroupId.value.isEmpty) {
                                       showCommonDialog(
                                         title: 'Required Field',
-                                        message: 'Work Group selection is required.',
+                                        message: 'Item Sub Group selection is required.',
                                         isError: true,
                                       );
                                       return;
@@ -392,7 +443,7 @@ class Step4WorkList extends GetView<JobSheetFormController> {
                                     if (controller.manualSelectedWorkGroupId.value.isEmpty) {
                                       showCommonDialog(
                                         title: 'Required Field',
-                                        message: 'Work Group selection is required.',
+                                        message: 'Item Sub Group selection is required.',
                                         isError: true,
                                       );
                                       return;

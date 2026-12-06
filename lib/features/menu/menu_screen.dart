@@ -143,7 +143,7 @@ class MenuScreen extends StatelessWidget {
                                     border: InputBorder.none,
                                     enabledBorder: InputBorder.none,
                                     focusedBorder: InputBorder.none,
-                                    hintText: 'Search menu item...',
+                                    hintText: 'search_menu_item'.tr,
                                     hintStyle: context.textTheme.bodyMedium?.copyWith(
                                       color: context.isDarkMode ? Colors.white30 : Colors.black45,
                                       fontSize: 14,
@@ -201,6 +201,7 @@ class MenuScreen extends StatelessWidget {
                 // 2. Dynamic Menu Items (Scrollable Area)
                 Expanded(
                   child: Obx(() {
+                    final _ = controller.localizedNames.length;
                     if (controller.isLoading.value &&
                         controller.menuItems.isEmpty) {
                       return ListView.builder(
@@ -268,7 +269,7 @@ class MenuScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 12),
                               Text(
-                                'No matching items found',
+                                'no_matching_items'.tr,
                                 style: context.textTheme.bodyMedium?.copyWith(
                                   color: context.isDarkMode ? Colors.white38 : Colors.black45,
                                 ),
@@ -373,7 +374,7 @@ class MenuScreen extends StatelessWidget {
           visualDensity: const VisualDensity(horizontal: -4, vertical: -4), // Maximum compression
           leading: Icon(icon, color: iconColor, size: 20),
           title: Text(
-            item.componentName ?? '',
+            controller.getDisplayName(item),
             style: context.textTheme.titleMedium?.copyWith(
               color: textColor,
               fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
@@ -413,7 +414,7 @@ class MenuScreen extends StatelessWidget {
           visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
           leading: Icon(icon, color: iconColor, size: isSubmenuChild ? 18 : 20),
           title: Text(
-            item.componentName ?? '',
+            controller.getDisplayName(item),
             style: context.textTheme.titleMedium?.copyWith(
               color: textColor,
               fontWeight: isActive ? FontWeight.bold : FontWeight.w600,

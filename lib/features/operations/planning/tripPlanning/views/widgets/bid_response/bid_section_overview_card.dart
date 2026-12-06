@@ -201,7 +201,8 @@ class BidSectionOverviewCard extends StatelessWidget {
             ),
           ),
           if (section.lastResponseDate != null &&
-              section.lastResponseDate!.isNotEmpty) ...[
+              section.lastResponseDate!.isNotEmpty &&
+              !section.isConfirmed) ...[
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),

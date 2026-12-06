@@ -59,7 +59,10 @@ class JobSheetWorkItem {
       vehicleNumber: json['jobSheet']?['vehicleNumber']?.toString(),
       itemName: json['workItem']?['itemName']?.toString() ?? json['workItemName']?.toString(),
       workItemId: json['workItemId']?.toString(),
-      workSubGroupName: (json['workSubGroup'] ?? json['workGroup'])?['itemWorkSubGroup']?['codeValue']?.toString(),
+      workSubGroupName: (json['workGroup']?['itemSubGroupName'] ??
+              json['workSubGroup']?['itemSubGroupName'] ??
+              (json['workSubGroup'] ?? json['workGroup'])?['itemWorkSubGroup']?['codeValue'])
+          ?.toString(),
       assignmentId: (json['assignmentId'] ?? json['id'])?.toString(),
       status: json['status']?['codeValue']?.toString(),
       assignedMechanicName: json['name']?.toString(),

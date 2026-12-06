@@ -199,6 +199,17 @@ class BidSummaryBidSection {
   final List<BidSummaryDetail> details;
   final String? selectedBidSupplierId;
   final String? selectedVendorId;
+  final String? selectedVendorName;
+
+  bool get isConfirmed {
+    if (type == 'VEHICLE') {
+      return (selectedBidSupplierId != null && selectedBidSupplierId!.isNotEmpty) ||
+          (details.isNotEmpty &&
+              details.first.selectedBidSupplierId != null &&
+              details.first.selectedBidSupplierId!.isNotEmpty);
+    }
+    return details.any((d) => d.isConfirmed);
+  }
 
   const BidSummaryBidSection({
     required this.type,
@@ -213,6 +224,7 @@ class BidSummaryBidSection {
     this.details = const [],
     this.selectedBidSupplierId,
     this.selectedVendorId,
+    this.selectedVendorName,
   });
 
   factory BidSummaryBidSection.fromJson(
@@ -308,6 +320,13 @@ class BidSummaryBidSection {
           timeFrom: BidSummaryModel._s(json['timeFrom']),
           timeTo: BidSummaryModel._s(json['timeTo']),
           suppliers: suppList,
+          selectedBidSupplierId: BidSummaryModel._s(json['selectedBidSupplierId']),
+          selectedVendorName: BidSummaryModel._s(
+            json['selectedVendorName'] ??
+                json['selectedVendor']?['name'] ??
+                json['vendorName'] ??
+                json['vendor']?['nameCode'],
+          ),
         ),
       ];
     }
@@ -327,6 +346,12 @@ class BidSummaryBidSection {
       details: detailsList,
       selectedBidSupplierId: BidSummaryModel._s(json['selectedBidSupplierId']),
       selectedVendorId: BidSummaryModel._s(json['selectedVendorId'] ?? json['selectedVendor']?['id']),
+      selectedVendorName: BidSummaryModel._s(
+        json['selectedVendorName'] ??
+            json['selectedVendor']?['name'] ??
+            json['vendorName'] ??
+            json['vendor']?['nameCode'],
+      ),
     );
   }
 }
@@ -352,6 +377,9 @@ class BidSummaryDetail {
   final String? selectedVendorId;
   final String? selectedVendorName;
   final String? selectedBidSupplierId;
+
+  bool get isConfirmed =>
+      selectedBidSupplierId != null && selectedBidSupplierId!.isNotEmpty;
 
   final List<BidSummarySupplier> suppliers;
 
@@ -427,7 +455,11 @@ class BidSummaryDetail {
       equipmentName: eqName,
       equipmentCode: eqCode,
       selectedVendorId: BidSummaryModel._s(json['selectedVendorId']),
-      selectedVendorName: BidSummaryModel._s(json['selectedVendorName']),
+      selectedVendorName: BidSummaryModel._s(
+        json['selectedVendorName'] ??
+            json['selectedVendor']?['name'] ??
+            json['vendorName'],
+      ),
       selectedBidSupplierId: BidSummaryModel._s(json['selectedBidSupplierId']),
       suppliers: json['suppliers'] is List
           ? (json['suppliers'] as List)

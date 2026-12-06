@@ -8,6 +8,7 @@ import 'package:transportation/core/widgets/dropdowns/lazy_mockup_searchable_dro
 import 'package:transportation/core/widgets/inputs/custom_text_field.dart';
 import 'package:transportation/core/widgets/pages/common_module_page.dart';
 import '../controllers/consolidation_controller.dart';
+import '../../shared/widgets/hub_metrics_bottom_bar.dart';
 import 'widgets/consolidation_ghu_card.dart';
 import 'widgets/consolidation_ghu_scanner_sheet.dart';
 
@@ -39,151 +40,131 @@ class ConsolidationScreen extends GetView<ConsolidationController> {
         prefixIcon: const Icon(Icons.search_rounded, size: 20),
         onChanged: (val) => controller.searchFilter.value = val,
       ),
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Current Location (Branch)
-                  Obx(() => LazyMockupSearchableDropdown<String>(
-                        label: 'current_location'.tr,
-                        hint: 'select_branch'.tr,
-                        value: controller.selectedLocationId.value.isEmpty
-                            ? null
-                            : controller.selectedLocationId.value,
-                        endpoint: Endpoints.searchLocation(),
-                        optionLabel: 'nameCode',
-                        optionValue: 'id',
-                        labelField: 'nameCode',
-                        payload: controller.getLocationPayload(),
-                        onChanged: (val) => controller.selectedLocationId.value = val ?? '',
-                        onOptionSelected: controller.onLocationSelected,
-                        selectedOptionData: controller.selectedLocationData.isEmpty
-                            ? null
-                            : controller.selectedLocationData,
-                      )),
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) {
+          return [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 14.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Current Location (Branch)
+                    Obx(() => LazyMockupSearchableDropdown<String>(
+                          label: 'current_location'.tr,
+                          hint: 'select_branch'.tr,
+                          value: controller.selectedLocationId.value.isEmpty
+                              ? null
+                              : controller.selectedLocationId.value,
+                          endpoint: Endpoints.searchLocation(),
+                          optionLabel: 'nameCode',
+                          optionValue: 'id',
+                          labelField: 'nameCode',
+                          payload: controller.getLocationPayload(),
+                          onChanged: (val) => controller.selectedLocationId.value = val ?? '',
+                          onOptionSelected: controller.onLocationSelected,
+                          selectedOptionData: controller.selectedLocationData.isEmpty
+                              ? null
+                              : controller.selectedLocationData,
+                        )),
 
-                  const SizedBox(height: 12),
+                    const SizedBox(height: 12),
 
-                  // Next Locations (Multi-Select) + Clear Button on the extreme right of the same line
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Obx(() => LazyMockupMultiSearchableDropdown<String>(
-                              label: 'next_locations'.tr,
-                              hint: 'select_locations'.tr,
-                              values: controller.selectedNextLocationIds.toList(),
-                              endpoint: Endpoints.searchLocation(),
-                              optionLabel: 'nameCode',
-                              optionValue: 'id',
-                              labelField: 'nameCode',
-                              payload: controller.getNextLocationPayload(),
-                              onChanged: (vals) => controller.selectedNextLocationIds.assignAll(vals),
-                              onOptionSelected: controller.onNextLocationsSelected,
-                              selectedOptionsData: controller.selectedNextLocationsData.toList(),
-                            )),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        height: 38,
-                        child: OutlinedButton.icon(
-                          onPressed: () => _showResetWarningDialog(context),
-                          icon: const Icon(Icons.refresh_rounded, size: 16),
-                          label: const Text(''),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            side: BorderSide(color: Colors.red.shade400),
-                            foregroundColor: Colors.red.shade600,
+                    // Next Locations (Multi-Select) + Clear Button on the extreme right of the same line
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Obx(() => LazyMockupMultiSearchableDropdown<String>(
+                                label: 'next_locations'.tr,
+                                hint: 'select_locations'.tr,
+                                values: controller.selectedNextLocationIds.toList(),
+                                endpoint: Endpoints.searchLocation(),
+                                optionLabel: 'nameCode',
+                                optionValue: 'id',
+                                labelField: 'nameCode',
+                                payload: controller.getNextLocationPayload(),
+                                onChanged: (vals) => controller.selectedNextLocationIds.assignAll(vals),
+                                onOptionSelected: controller.onNextLocationsSelected,
+                                selectedOptionsData: controller.selectedNextLocationsData.toList(),
+                              )),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          height: 38,
+                          child: OutlinedButton.icon(
+                            onPressed: () => _showResetWarningDialog(context),
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label: const Text(''),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              side: BorderSide(color: Colors.red.shade400),
+                              foregroundColor: Colors.red.shade600,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  // Tab Selector + Select All Option Row
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12.0),
-                    child: Obx(() {
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ];
+        },
+        body: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Tab Selector + Select All Option Row
+              Obx(() {
                       final activeTab = controller.selectedTabIndex.value;
                       final currentList = controller.filteredGhus;
                       final isAllSelected = activeTab == 0 &&
                           currentList.isNotEmpty &&
                           currentList.every((d) => controller.selectedGhuIds.contains(d.id));
 
-                      return Container(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(
-                              color: isDark ? theme.dividerColor.withValues(alpha: 0.2) : Colors.grey.shade200,
-                              width: 1.0,
-                            ),
-                          ),
-                        ),
-                        padding: const EdgeInsets.only(bottom: 2.0),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _buildTabItem(
-                                      title: '${'eligible'.tr} (${controller.eligibleGhusCount})',
-                                      isActive: activeTab == 0,
-                                      onTap: () => controller.selectedTabIndex.value = 0,
-                                      theme: theme,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    _buildTabItem(
-                                      title: '${'scanned'.tr} (${controller.scannedGhusCount})',
-                                      isActive: activeTab == 1,
-                                      onTap: () => controller.selectedTabIndex.value = 1,
-                                      theme: theme,
-                                    ),
-                                  ],
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: isDark ? theme.dividerColor.withValues(alpha: 0.2) : Colors.grey.shade200,
+                                  width: 1.0,
                                 ),
                               ),
                             ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
+                            padding: const EdgeInsets.only(bottom: 2.0),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                if (controller.allGhus.isNotEmpty)
-                                  SizedBox(
-                                    height: 28,
-                                    child: ElevatedButton.icon(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(0xFF10B981),
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(6),
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _buildTabItem(
+                                          title: '${'eligible'.tr} (${controller.eligibleGhusCount})',
+                                          isActive: activeTab == 0,
+                                          onTap: () => controller.selectedTabIndex.value = 0,
+                                          theme: theme,
                                         ),
-                                        elevation: 0,
-                                      ),
-                                      onPressed: () {
-                                        ConsolidationGhuScannerSheet.show(
-                                          context: context,
-                                          controller: controller,
-                                        );
-                                      },
-                                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 14),
-                                      label: Text(
-                                        'scanning'.tr,
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                                      ),
+                                        const SizedBox(width: 12),
+                                        _buildTabItem(
+                                          title: '${'scanned'.tr} (${controller.scannedGhusCount})',
+                                          isActive: activeTab == 1,
+                                          onTap: () => controller.selectedTabIndex.value = 1,
+                                          theme: theme,
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                if (activeTab == 0 && currentList.isNotEmpty) ...[
-                                  if (controller.allGhus.isNotEmpty) const SizedBox(width: 10),
+                                ),
+                                if (activeTab == 0 && currentList.isNotEmpty)
                                   GestureDetector(
                                     onTap: () {
                                       if (isAllSelected) {
@@ -248,107 +229,235 @@ class ConsolidationScreen extends GetView<ConsolidationController> {
                                       ],
                                     ),
                                   ),
-                                ],
                               ],
+                            ),
+                          ),
+
+                          // Search & Action Row (matches Hub Loading)
+                          if (controller.allGhus.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: ValueListenableBuilder<TextEditingValue>(
+                                      valueListenable: controller.searchController,
+                                      builder: (context, value, child) {
+                                        return CustomTextField(
+                                          controller: controller.searchController,
+                                          hintText: activeTab == 0
+                                              ? 'Search or Enter GHU'
+                                              : 'Search Scanned GHU',
+                                          textInputAction: TextInputAction.search,
+                                          prefixIcon: const Icon(Icons.search, size: 20, color: Colors.grey),
+                                          suffixIcon: value.text.isNotEmpty
+                                              ? Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    IconButton(
+                                                      icon: const Icon(Icons.clear, size: 16, color: Colors.grey),
+                                                      splashRadius: 16,
+                                                      padding: EdgeInsets.zero,
+                                                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                                                      onPressed: () {
+                                                        controller.searchController.clear();
+                                                        controller.searchFilter.value = '';
+                                                      },
+                                                    ),
+                                                    if (activeTab == 0)
+                                                      IconButton(
+                                                        icon: Icon(
+                                                          Icons.arrow_forward_rounded,
+                                                          size: 16,
+                                                          color: theme.primaryColor,
+                                                        ),
+                                                        splashRadius: 16,
+                                                        padding: EdgeInsets.zero,
+                                                        constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                                                        onPressed: controller.directScanInput,
+                                                      ),
+                                                  ],
+                                                )
+                                              : null,
+                                          onChanged: (val) => controller.searchFilter.value = val,
+                                          onSubmitted: activeTab == 0 ? (_) => controller.directScanInput() : null,
+                                        );
+                                      },
+                                    ),
+                                  ),
+
+                                  // Select Button (only in eligible tab)
+                                  if (activeTab == 0) ...[
+                                    const SizedBox(width: 8),
+                                    Obx(() {
+                                      final selectedCount = controller.selectedEligibleCount;
+                                      final isEnabled = selectedCount > 0;
+
+                                      return Material(
+                                        color: isEnabled ? const Color(0xFFD97706) : (isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: InkWell(
+                                          onTap: isEnabled ? controller.scanSelectedGhus : null,
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                                            alignment: Alignment.center,
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.check_circle_outline,
+                                                  size: 18,
+                                                  color: isEnabled ? Colors.white : Colors.grey.shade500,
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  isEnabled ? 'Select ($selectedCount)' : 'Select',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: isEnabled ? Colors.white : Colors.grey.shade500,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                                  ],
+
+                                  const SizedBox(width: 6),
+
+                                  // Scan Button (Camera Scanner)
+                                  Material(
+                                    color: const Color(0xFF16A34A),
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: InkWell(
+                                      onTap: () {
+                                        ConsolidationGhuScannerSheet.show(
+                                          context: context,
+                                          controller: controller,
+                                        );
+                                      },
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        alignment: Alignment.center,
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.qr_code_scanner, size: 18, color: Colors.white),
+                                            SizedBox(width: 4),
+                                            Text(
+                                              'Scan',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    }),
+
+              const SizedBox(height: 10),
+
+              // Items List
+              Expanded(
+                child: Obx(() {
+                  if (controller.isLoading.value) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(40.0),
+                        child: CircularProgressIndicator(),
+                      ),
+                    );
+                  }
+
+                  final list = controller.filteredGhus;
+
+                  if (list.isEmpty) {
+                    final isNextLocEmpty = controller.selectedNextLocationIds.isEmpty;
+
+                    return SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(32.0),
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              isNextLocEmpty ? Icons.alt_route_rounded : Icons.widgets_outlined,
+                              size: 48,
+                              color: theme.colorScheme.primary.withValues(alpha: 0.5),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              isNextLocEmpty
+                                  ? 'please_select_next_location'.tr
+                                  : (controller.selectedTabIndex.value == 1
+                                      ? 'no_scanned_ghus_yet'.tr
+                                      : 'no_ghus_available_consolidation'.tr),
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              isNextLocEmpty
+                                  ? 'select_destination_to_load'.tr
+                                  : (controller.selectedTabIndex.value == 1
+                                      ? 'select_eligible_to_add'.tr
+                                      : 'try_changing_filter'.tr),
+                              style: const TextStyle(fontSize: 12, color: Colors.grey),
+                              textAlign: TextAlign.center,
                             ),
                           ],
                         ),
+                      ),
+                    );
+                  }
+
+                  return ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 80),
+                    itemCount: list.length,
+                    itemBuilder: (context, index) {
+                      final detail = list[index];
+                      return ConsolidationGhuCard(
+                        detail: detail,
+                        controller: controller,
                       );
-                    }),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Reactive Sliver List for GHU items
-          Obx(() {
-            if (controller.isLoading.value) {
-              return const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(40.0),
-                    child: CircularProgressIndicator(),
-                  ),
-                ),
-              );
-            }
-
-            final list = controller.filteredGhus;
-
-            if (list.isEmpty) {
-              final isNextLocEmpty = controller.selectedNextLocationIds.isEmpty;
-
-              return SliverFillRemaining(
-                hasScrollBody: false,
-                child: Container(
-                  padding: const EdgeInsets.all(32.0),
-                  alignment: Alignment.center,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        isNextLocEmpty ? Icons.alt_route_rounded : Icons.widgets_outlined,
-                        size: 48,
-                        color: theme.colorScheme.primary.withValues(alpha: 0.5),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        isNextLocEmpty
-                            ? 'please_select_next_location'.tr
-                            : (controller.selectedTabIndex.value == 1
-                                ? 'no_scanned_ghus_yet'.tr
-                                : 'no_ghus_available_consolidation'.tr),
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        isNextLocEmpty
-                            ? 'select_destination_to_load'.tr
-                            : (controller.selectedTabIndex.value == 1
-                                ? 'select_eligible_to_add'.tr
-                                : 'try_changing_filter'.tr),
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }
-
-            return SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              sliver: SliverList.builder(
-                itemCount: list.length,
-                itemBuilder: (context, index) {
-                  final detail = list[index];
-                  return ConsolidationGhuCard(
-                    detail: detail,
-                    controller: controller,
+                    },
                   );
-                },
+                }),
               ),
-            );
-          }),
-        ],
+            ],
+          ),
+        ),
       ),
       bottomNavigationBar: Obx(() {
-        final totalGhus = controller.totalGhusCount;
-        final totalGcs = controller.totalGcsCount;
-        final totalWeight = controller.totalWeight;
-        final totalVolume = controller.totalVolume;
+        final isScannedTab = controller.selectedTabIndex.value == 1;
+        final currentCount = isScannedTab ? controller.scannedGhusCount : controller.eligibleGhusCount;
+        final currentWeightKg = isScannedTab ? controller.scannedWeightKg : controller.eligibleWeightKg;
+        final currentVolumeCft = isScannedTab ? controller.scannedVolumeCft : controller.eligibleVolumeCft;
         final scannedCount = controller.scannedGhusCount;
         final selectedCount = controller.selectedEligibleCount;
-        final isScannedTab = controller.selectedTabIndex.value == 1;
 
-        final formattedWeight = totalWeight.toStringAsFixed(totalWeight is int ? 0 : 1);
-        final formattedVolume = totalVolume.toStringAsFixed(totalVolume is int ? 0 : 1);
+
+
 
         Widget? actionBar;
         if (!isScannedTab && selectedCount > 0) {
@@ -376,95 +485,17 @@ class ConsolidationScreen extends GetView<ConsolidationController> {
           );
         }
 
-        if (totalGhus == 0 && actionBar == null) {
+        if (controller.allGhus.isEmpty && actionBar == null) {
           return const SizedBox.shrink();
         }
 
-        return Container(
-          decoration: BoxDecoration(
-            color: isDark ? theme.cardColor : Colors.white,
-            border: Border(
-              top: BorderSide(
-                color: isDark ? theme.dividerColor.withValues(alpha: 0.2) : Colors.grey.shade200,
-                width: 1,
-              ),
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 20),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF2F6FC),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: isDark ? theme.dividerColor.withValues(alpha: 0.2) : const Color(0xFFE2E8F0),
-                      width: 0.5,
-                    ),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _buildSummaryInfo(
-                      context,
-                      'GHUs: $totalGhus',
-                      icon: Icons.widgets_outlined,
-                    ),
-                    _buildSummaryInfo(
-                      context,
-                      'CNs: $totalGcs',
-                      icon: Icons.receipt_long_outlined,
-                    ),
-                    _buildSummaryInfo(
-                      context,
-                      '$formattedWeight kg',
-                      icon: Icons.scale_outlined,
-                    ),
-                    _buildSummaryInfo(
-                      context,
-                      '$formattedVolume CFT',
-                      icon: Icons.view_in_ar_outlined,
-                    ),
-                  ],
-                ),
-              ),
-              if (actionBar != null) actionBar,
-            ],
-          ),
+        return HubMetricsBottomBar(
+          count: currentCount,
+          weightKg: currentWeightKg,
+          volumeCft: currentVolumeCft,
+          actionBar: actionBar,
         );
       }),
-    );
-  }
-
-  Widget _buildSummaryInfo(
-    BuildContext context,
-    String value, {
-    IconData? icon,
-  }) {
-    final theme = Theme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon != null) ...[
-          Icon(
-            icon,
-            size: 12,
-            color: theme.primaryColor,
-          ),
-          const SizedBox(width: 3),
-        ],
-        Text(
-          value,
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.bold,
-            fontSize: 9.5,
-            color: theme.primaryColor,
-          ),
-        ),
-      ],
     );
   }
 

@@ -510,7 +510,7 @@ class DepsFormScreen extends StatelessWidget {
                         isError: true,
                         onConfirm: () {
                           controller.clearForm();
-                          SnackbarHelper.showSuccess('Form reset successfully');
+                          SnackbarHelper.showSuccess('Form reset successfully', title: "Success");
                         },
                       );
                     },

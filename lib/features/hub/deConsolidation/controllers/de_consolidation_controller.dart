@@ -1,13 +1,15 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:transportation/core/services/api/api_service.dart';
 import 'package:transportation/core/services/api/endpoints.dart';
 import 'package:transportation/core/utils/local_storage/storage_helper.dart';
 import 'package:transportation/core/utils/snackbar_helper.dart';
+import '../../shared/widgets/hub_deps_dialog.dart';
 import '../models/de_consolidation_model.dart';
 import '../repositories/de_consolidation_repository.dart';
 
-class DeConsolidationController extends GetxController {
+class DeConsolidationController extends GetxController implements HubDepsHandler {
   final DeConsolidationRepository? repository;
   final ApiService _api = ApiService();
 
@@ -217,14 +219,14 @@ class DeConsolidationController extends GetxController {
   Future<void> fetchFcItems({bool showWarningIfEmpty = true}) async {
     if (selectedLocationId.value.isEmpty) {
       if (showWarningIfEmpty) {
-        SnackbarHelper.showWarning('Please select Location (Branch)');
+        SnackbarHelper.showWarning('Please select Location (Branch)', title: 'Warning');
       }
       return;
     }
 
     if (selectedFcId.value.isEmpty) {
       if (showWarningIfEmpty) {
-        SnackbarHelper.showWarning('Please select Freight Consolidate (FC)');
+        SnackbarHelper.showWarning('Please select Freight Consolidate (FC)', title: 'Warning');
       }
       return;
     }
@@ -261,6 +263,7 @@ class DeConsolidationController extends GetxController {
           for (final gcRaw in gcsList) {
             if (gcRaw is! Map) continue;
             final gc = Map<String, dynamic>.from(gcRaw);
+            final cnId = gc['gcId']?.toString() ?? gc['id']?.toString() ?? gc['cnId']?.toString() ?? '';
             final cnNum = gc['gcNumber']?.toString() ?? gc['docNumber']?.toString() ?? '';
             final nextLocName = gc['nextLocationName']?.toString() ?? '';
             final nextLocCode = gc['nextLocationCode']?.toString() ?? '';
@@ -273,6 +276,12 @@ class DeConsolidationController extends GetxController {
                 final labelSerials = detail['labelSerials'] as List?;
 
                 if (labelSerials != null && labelSerials.isNotEmpty) {
+                  final count = labelSerials.length;
+                  final totalWt = detail['totalWeight'] as num?;
+                  final unitWt = detail['weight'] as num?;
+                  final totalVol = detail['totalVolume'] as num?;
+                  final unitVol = detail['volume'] as num?;
+
                   for (final serialRaw in labelSerials) {
                     if (serialRaw is Map) {
                       final serialMap = Map<String, dynamic>.from(serialRaw);
@@ -281,20 +290,34 @@ class DeConsolidationController extends GetxController {
                               detail['ghuCode'] ??
                               '')
                           .toString();
+
+                      final effectiveQty = count > 1 ? 1 : (detail['quantity'] ?? 1);
+                      final effectiveWeight = serialMap['weight'] ??
+                          (count > 1 ? (unitWt ?? (totalWt != null ? totalWt / count : null)) : (unitWt ?? (totalWt != null ? totalWt / effectiveQty : null)));
+                      final effectiveTotalWeight = count > 1 ? effectiveWeight : totalWt;
+
+                      final effectiveVolume = serialMap['volume'] ??
+                          (count > 1 ? (unitVol ?? (totalVol != null ? totalVol / count : null)) : (unitVol ?? (totalVol != null ? totalVol / effectiveQty : null)));
+                      final effectiveTotalVolume = count > 1 ? effectiveVolume : totalVol;
+
                       final itemJson = <String, dynamic>{
                         ...detail,
                         ...serialMap,
                         'id': serialMap['id']?.toString() ?? '${detail['id']}_$pkgNo',
+                        'cnId': cnId,
                         'cnNumber': cnNum,
                         'ghuNumber': pkgNo,
                         'ghuName': detail['ghuName']?.toString() ?? '',
-                        'quantity': detail['quantity'],
-                        'weight': detail['totalWeight'] ?? detail['weight'],
-                        'volume': detail['totalVolume'] ?? detail['volume'],
+                        'quantity': effectiveQty,
+                        'weight': effectiveWeight,
+                        'volume': effectiveVolume,
+                        'totalWeight': effectiveTotalWeight,
+                        'totalVolume': effectiveTotalVolume,
                         'destination': nextLocName,
                         'destinationCode': nextLocCode,
                         'scan': serialMap['scan'] == true,
                         'damage': serialMap['damage'] == true || detail['damage'] == true,
+                        'depsCount': (serialMap['depsCount'] ?? detail['depsCount'] ?? 0) as num?,
                       };
                       mapped.add(
                         DeConsolidationItem.fromJson(
@@ -306,17 +329,29 @@ class DeConsolidationController extends GetxController {
                     } else {
                       final pkgNo = serialRaw.toString().trim();
                       if (pkgNo.isEmpty) continue;
+
+                      final effectiveQty = count > 1 ? 1 : (detail['quantity'] ?? 1);
+                      final effectiveWeight = count > 1 ? (unitWt ?? (totalWt != null ? totalWt / count : null)) : (unitWt ?? (totalWt != null ? totalWt / effectiveQty : null));
+                      final effectiveTotalWeight = count > 1 ? effectiveWeight : totalWt;
+
+                      final effectiveVolume = count > 1 ? (unitVol ?? (totalVol != null ? totalVol / count : null)) : (unitVol ?? (totalVol != null ? totalVol / effectiveQty : null));
+                      final effectiveTotalVolume = count > 1 ? effectiveVolume : totalVol;
+
                       final itemJson = <String, dynamic>{
                         ...detail,
                         'id': '${detail['id']}_$pkgNo',
+                        'cnId': cnId,
                         'cnNumber': cnNum,
                         'ghuNumber': pkgNo,
                         'ghuName': detail['ghuName']?.toString() ?? '',
-                        'quantity': detail['quantity'],
-                        'weight': detail['totalWeight'] ?? detail['weight'],
-                        'volume': detail['totalVolume'] ?? detail['volume'],
+                        'quantity': effectiveQty,
+                        'weight': effectiveWeight,
+                        'volume': effectiveVolume,
+                        'totalWeight': effectiveTotalWeight,
+                        'totalVolume': effectiveTotalVolume,
                         'destination': nextLocName,
                         'destinationCode': nextLocCode,
+                        'depsCount': (detail['depsCount'] ?? 0) as num?,
                       };
                       mapped.add(
                         DeConsolidationItem.fromJson(
@@ -328,12 +363,28 @@ class DeConsolidationController extends GetxController {
                     }
                   }
                 } else {
+                  final totalWt = detail['totalWeight'] as num?;
+                  final unitWt = detail['weight'] as num?;
+                  final totalVol = detail['totalVolume'] as num?;
+                  final unitVol = detail['volume'] as num?;
+                  final qty = (detail['quantity'] is num && (detail['quantity'] as num) > 0) ? (detail['quantity'] as num) : 1;
+
+                  final effectiveWeight = unitWt ?? (totalWt != null ? totalWt / qty : null);
+                  final effectiveVolume = unitVol ?? (totalVol != null ? totalVol / qty : null);
+
                   final itemJson = <String, dynamic>{
                     ...detail,
+                    'cnId': cnId,
                     'cnNumber': cnNum,
                     'ghuNumber': detail['ghuSrNo'] ?? detail['ghuCode'] ?? '',
+                    'quantity': detail['quantity'],
+                    'weight': effectiveWeight,
+                    'volume': effectiveVolume,
+                    'totalWeight': totalWt ?? (effectiveWeight != null ? effectiveWeight * qty : null),
+                    'totalVolume': totalVol ?? (effectiveVolume != null ? effectiveVolume * qty : null),
                     'destination': nextLocName,
                     'destinationCode': nextLocCode,
+                    'depsCount': (detail['depsCount'] ?? 0) as num?,
                   };
                   mapped.add(
                     DeConsolidationItem.fromJson(
@@ -369,14 +420,14 @@ class DeConsolidationController extends GetxController {
         }
       } else {
         if (showWarningIfEmpty) {
-          SnackbarHelper.showWarning(response?['message'] ?? 'No FC details found');
+          SnackbarHelper.showWarning(response?['message'] ?? 'No FC details found', title: 'Warning');
         }
         itemsList.clear();
       }
     } catch (e) {
       debugPrint("Error fetching FC details: $e");
       if (showWarningIfEmpty) {
-        SnackbarHelper.showError('Failed to fetch FC details: ${e.toString()}');
+        SnackbarHelper.showError('Failed to fetch FC details: ${e.toString()}', title: 'Error');
       }
     } finally {
       isLoading.value = false;
@@ -441,6 +492,7 @@ class DeConsolidationController extends GetxController {
       if (scanResponse != null && scanResponse['status'] == 'success') {
         SnackbarHelper.showSuccess(
           scanResponse['message'] ?? 'Scan completed successfully.',
+          title: 'Success',
         );
 
         for (final item in targetItems) {
@@ -453,12 +505,13 @@ class DeConsolidationController extends GetxController {
       } else {
         SnackbarHelper.showError(
           scanResponse?['message'] ?? 'Failed to scan selected item(s)',
+          title: 'Error',
         );
         return false;
       }
     } catch (e) {
       debugPrint("Error scanning items for deconsolidation: $e");
-      SnackbarHelper.showError('Scan failed: ${e.toString()}');
+      SnackbarHelper.showError('Scan failed: ${e.toString()}', title: 'Error');
       return false;
     } finally {
       isScanning.value = false;
@@ -472,7 +525,7 @@ class DeConsolidationController extends GetxController {
         .toList();
 
     if (selectedEligible.isEmpty) {
-      SnackbarHelper.showWarning('Please select at least one GHU to scan');
+      SnackbarHelper.showWarning('Please select at least one GHU to scan', title: 'Warning');
       return;
     }
 
@@ -493,9 +546,18 @@ class DeConsolidationController extends GetxController {
     if (matched.isNotEmpty) {
       return await scanItems(matched);
     } else {
-      SnackbarHelper.showWarning('No matching eligible GHU found for "$code"');
+      SnackbarHelper.showWarning('No matching eligible GHU found for "$code"', title: 'Warning');
       return false;
     }
+  }
+
+  // Direct Scan by Text Input
+  void directScanInput() {
+    final code = searchController.text.trim();
+    if (code.isEmpty) return;
+    searchController.clear();
+    searchFilter.value = '';
+    scanByBarcode(code);
   }
 
   List<DeConsolidationItem> get filteredItems {
@@ -534,12 +596,18 @@ class DeConsolidationController extends GetxController {
       .toSet()
       .length;
 
-  num get totalWeight => itemsList.fold(0, (sum, i) => sum + (i.weight ?? 0));
-  num get totalVolume => itemsList.fold(0, (sum, i) => sum + (i.volume ?? 0));
+  num get totalWeight => itemsList.fold(0, (sum, i) => sum + i.unitWeight);
+  num get totalVolume => itemsList.fold(0, (sum, i) => sum + i.unitVolume);
+
+  num get eligibleWeight => itemsList.where((i) => !i.scan).fold(0, (sum, i) => sum + i.unitWeight);
+  num get eligibleVolume => itemsList.where((i) => !i.scan).fold(0, (sum, i) => sum + i.unitVolume);
+
+  num get scannedWeight => itemsList.where((i) => i.scan).fold(0, (sum, i) => sum + i.unitWeight);
+  num get scannedVolume => itemsList.where((i) => i.scan).fold(0, (sum, i) => sum + i.unitVolume);
 
   Future<void> submitDeConsolidation() async {
     if (scannedItemsCount == 0) {
-      SnackbarHelper.showWarning('Please scan at least one item to deconsolidate');
+      SnackbarHelper.showWarning('Please scan at least one item to deconsolidate', title: 'Warning');
       return;
     }
 
@@ -548,7 +616,7 @@ class DeConsolidationController extends GetxController {
         : (itemsList.isNotEmpty ? itemsList.first.fcNumber : '');
 
     if (selectedLocationId.value.isEmpty || fcNumber.isEmpty) {
-      SnackbarHelper.showWarning('Please select Location and FC Number');
+      SnackbarHelper.showWarning('Please select Location and FC Number', title: 'Warning');
       return;
     }
 
@@ -568,16 +636,80 @@ class DeConsolidationController extends GetxController {
       if (response != null && (response['status'] == 'success' || response['status'] == 200)) {
         SnackbarHelper.showSuccess(
           response['message'] ?? 'Hub freight deconsolidation completed successfully.',
+          title: 'Success',
         );
         resetData();
       } else {
-        SnackbarHelper.showError(response?['message'] ?? 'Failed to complete deconsolidation');
+        SnackbarHelper.showError(response?['message'] ?? 'Failed to complete deconsolidation', title: 'Error');
       }
     } catch (e) {
       debugPrint("Error submitting deconsolidation: $e");
-      SnackbarHelper.showError('Submission failed: ${e.toString()}');
+      SnackbarHelper.showError('Submission failed: ${e.toString()}', title: 'Error');
     } finally {
       isSubmitting.value = false;
+    }
+  }
+
+  /// Hits POST https://dev.jivonex.com/api/deps/by-cn/{cnId} with {"ghuSerialNo": packageNumber}
+  Future<Map<String, dynamic>?> fetchDepsByCn(String cnId, String packageNumber) async {
+    final repo = repository ?? DeConsolidationRepository(apiService: _api);
+    return await repo.fetchDepsByCn(cnId, packageNumber: packageNumber);
+  }
+
+  /// Hits https://dev.jivonex.com/api/hubCNInv/damage
+  Future<bool> submitDamageIncident({
+    required String cnId,
+    required String docNumber,
+    required String packageNumber,
+    required String damageRemark,
+    required String damageType,
+    required String damageSeverity,
+    required DateTime incidentDateTime,
+    required String depsType,
+    List<File> files = const [],
+  }) async {
+    try {
+      final repo = repository ?? DeConsolidationRepository(apiService: _api);
+      final response = await repo.submitDamageIncident(
+        cnId: cnId,
+        docNumber: docNumber,
+        packageNumber: packageNumber,
+        damageRemark: damageRemark,
+        damageType: damageType,
+        damageSeverity: damageSeverity,
+        incidentDateTime: incidentDateTime,
+        depsType: depsType,
+        files: files,
+      );
+
+      if (response != null &&
+          (response['status'] == 'success' ||
+              response['statusCode'] == 200 ||
+              response['code'] == 200)) {
+        final msg = response['message']?.toString() ?? 'Document Damage Mark successfully.';
+        SnackbarHelper.showSuccess(msg, title: 'Success');
+
+        // Update local item if found
+        for (final item in itemsList) {
+          if (item.ghuNumber == packageNumber || item.id == packageNumber) {
+            item.damage = true;
+            item.depsCount += 1;
+          }
+        }
+        itemsList.refresh();
+
+        // Refresh FC details in background
+        fetchFcItems(showWarningIfEmpty: false);
+        return true;
+      } else {
+        final msg = response?['message']?.toString() ?? 'Failed to submit damage incident.';
+        SnackbarHelper.showError(msg, title: 'Error');
+        return false;
+      }
+    } catch (e) {
+      debugPrint("DeConsolidationController.submitDamageIncident error: $e");
+      SnackbarHelper.showError('Error submitting damage incident: $e', title: 'Error');
+      return false;
     }
   }
 }

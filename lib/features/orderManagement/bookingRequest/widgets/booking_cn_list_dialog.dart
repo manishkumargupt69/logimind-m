@@ -70,9 +70,17 @@ class _CnListDialogContentState extends State<_CnListDialogContent> {
       }
 
       final rawGcs = (details['gcs'] as List?) ?? [];
+      final bookingNo = (details['bookingNo']?.toString() ?? widget.cleanBookingNo).trim();
       final gcs = rawGcs
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
+          .where((e) {
+            final no = (e['gcNumber'] ?? e['number'])?.toString().trim() ?? '';
+            if (no.isEmpty) return false;
+            if (no.toUpperCase().startsWith('BR')) return false;
+            if (bookingNo.isNotEmpty && no == bookingNo) return false;
+            return true;
+          })
           .toList();
 
       // Concurrently fetch DEPS counts for each GC

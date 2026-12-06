@@ -27,6 +27,8 @@ class MultipartFilePath {
 
 class ApiService {
   final http.Client _client;
+  static String? _cachedTimeZone;
+
   ApiService({http.Client? client}) : _client = client ?? http.Client();
 
   Exception _mapNetworkException(Object e, Uri uri) {
@@ -74,22 +76,24 @@ class ApiService {
     final roleId = await StorageHelper.getSelectedRoleId();
     final financialYear = await StorageHelper.getSelectedFinancialYear();
 
-    String timeZone = 'Asia/Kolkata';
-    try {
-      final tzInfo = await FlutterTimezone.getLocalTimezone();
-      timeZone = tzInfo.identifier;
-    } catch (e) {
-      log('Failed to get timezone: $e');
+    String timeZone = _cachedTimeZone ?? 'Asia/Kolkata';
+    if (_cachedTimeZone == null) {
+      try {
+        final tzInfo = await FlutterTimezone.getLocalTimezone();
+        timeZone = tzInfo.identifier;
+        _cachedTimeZone = timeZone;
+      } catch (e) {
+        log('Failed to get timezone: $e');
+        _cachedTimeZone = timeZone;
+      }
     }
 
     final headers = {
       'Content-Type': 'application/json',
       'Accept': 'application/json, text/plain, */*',
-      'Accept-Language': 'en-US,en;q=0.9',
+      'Accept-Language': '$language,en-US;q=0.9,en;q=0.8',
       'Connection': 'keep-alive',
       'Language': language,
-      // 'Origin': 'http://localhost:4200',
-      // 'Referer': 'http://localhost:4200/',
       'Timezone': timeZone,
       'x-platform': 'MOBILE',
       'User-Agent':
@@ -121,9 +125,6 @@ class ApiService {
       headers['year'] = financialYear.code!;
     }
     final logHeaders = Map<String, String>.from(headers);
-    // if (logHeaders.containsKey('Authorization')) {
-    //   logHeaders['Authorization'] = '***';
-    // }
     log('ApiService: _getCommonHeaders - ${jsonEncode(logHeaders)}');
     return headers;
   }
@@ -193,7 +194,6 @@ class ApiService {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           rethrow;
         }
-        // For error codes, if json decode fails, throw the HTTP exception
       }
     }
 

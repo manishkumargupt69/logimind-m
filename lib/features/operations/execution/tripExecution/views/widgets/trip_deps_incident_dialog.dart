@@ -57,8 +57,11 @@ class _TripDepsIncidentDialogState extends State<TripDepsIncidentDialog> {
   @override
   void initState() {
     super.initState();
+    final cleanPkg = (widget.packageNumber != '-' && widget.packageNumber != '—')
+        ? widget.packageNumber.trim()
+        : '';
     _docNumberController = TextEditingController(text: widget.docNumber);
-    _ghuNumberController = TextEditingController(text: widget.packageNumber);
+    _ghuNumberController = TextEditingController(text: cleanPkg);
     _incidentDateTime = DateTime.now();
     _incidentDateController = TextEditingController(
       text: DateFormat('dd-MMM-yyyy hh:mm a').format(_incidentDateTime),
@@ -83,9 +86,13 @@ class _TripDepsIncidentDialogState extends State<TripDepsIncidentDialog> {
         ? _resolvedCnId!
         : (widget.cnId.isNotEmpty ? widget.cnId : widget.docNumber);
 
+    final effectivePkg = (widget.packageNumber != '-' && widget.packageNumber != '—')
+        ? widget.packageNumber.trim()
+        : '';
+
     final res = await widget.controller.fetchDepsHistory(
       effectiveId,
-      ghuSerialNo: widget.packageNumber,
+      ghuSerialNo: effectivePkg.isNotEmpty ? effectivePkg : null,
     );
 
     if (!mounted) return;
@@ -264,11 +271,14 @@ class _TripDepsIncidentDialogState extends State<TripDepsIncidentDialog> {
 
     debugPrint('[TripDepsIncidentDialog._submit] Submitting with cnId: $effectiveCnId (resolved: $_resolvedCnId, widget.cnId: ${widget.cnId})');
 
+    final effectivePkg = _ghuNumberController.text.trim();
+    final submitPkg = (effectivePkg != '-' && effectivePkg != '—') ? effectivePkg : '';
+
     final success = await widget.controller.submitDamageIncident(
       cnId: effectiveCnId,
       docNumber: widget.docNumber,
-      packageNumber: widget.packageNumber,
-      damagePurpose: widget.damagePurpose,
+      packageNumber: submitPkg,
+      damagePurpose: widget.damagePurpose.toLowerCase() == 'unloading' ? 'receipt' : widget.damagePurpose,
       depsType: _depsType,
       damageType: _damageType!,
       damageSeverity: _damageSeverity!,
@@ -290,8 +300,13 @@ class _TripDepsIncidentDialogState extends State<TripDepsIncidentDialog> {
     final screenH = MediaQuery.of(context).size.height;
     final screenW = MediaQuery.of(context).size.width;
 
+    final effectivePkg = _ghuNumberController.text.trim();
+    final titleSuffix = (effectivePkg.isNotEmpty && effectivePkg != '-' && effectivePkg != '—')
+        ? effectivePkg
+        : widget.docNumber;
+
     return CommonFormDialog(
-      title: 'DEPS - Incident ${widget.packageNumber.isNotEmpty ? widget.packageNumber : widget.docNumber}',
+      title: 'DEPS - Incident $titleSuffix',
       maxHeight: screenH * 0.94,
       maxWidth: screenW.clamp(320.0, 720.0),
       headerColor: const Color(0xFF385386),

@@ -12,6 +12,7 @@ import '../data/repositories/auth_repository.dart';
 import '../../../core/services/api/endpoints.dart';
 import '../../../core/widgets/dialogs/common_dialog.dart';
 import '../../../core/services/notification/push_notification_service.dart';
+import '../../language_theme/controllers/language_theme_controller.dart';
 import '../data/models/login_response.dart';
 
 class AuthController extends GetxController {
@@ -324,6 +325,14 @@ class AuthController extends GetxController {
     }
   }
 
+  Future<void> _saveLanguagesAndSync(List<LanguageData>? languages) async {
+    if (languages == null || languages.isEmpty) return;
+    await StorageHelper.saveLanguages(languages);
+    if (Get.isRegistered<LanguageThemeController>()) {
+      await Get.find<LanguageThemeController>().reloadLanguages();
+    }
+  }
+
   Future<void> _maybePromptBiometricEnable() async {
     final alreadyPrompted = await StorageHelper.getBiometricPrompted();
     if (alreadyPrompted) return;
@@ -450,7 +459,7 @@ class AuthController extends GetxController {
           await _saveDefaultCompanyBranchRole(data.userData!); // Updated to use helper
         }
         if (data.languageData != null && data.languageData!.isNotEmpty) {
-          await StorageHelper.saveLanguages(data.languageData!);
+        await _saveLanguagesAndSync(data.languageData);
         }
 
         if (data.roleComponent != null) {
@@ -466,7 +475,7 @@ class AuthController extends GetxController {
         }
 
         if (data.languageData != null && data.languageData!.isNotEmpty) {
-          await StorageHelper.saveLanguages(data.languageData!);
+        await _saveLanguagesAndSync(data.languageData);
         }
 
         await StorageHelper.saveLoginStatus(true);
@@ -590,7 +599,7 @@ class AuthController extends GetxController {
             await _saveDefaultCompanyBranchRole(data.userData!);
           }
           if (data.languageData != null && data.languageData!.isNotEmpty) {
-            await StorageHelper.saveLanguages(data.languageData!);
+          await _saveLanguagesAndSync(data.languageData);
           }
 
           if (data.financialYear != null && data.financialYear!.isNotEmpty) {
@@ -678,7 +687,7 @@ class AuthController extends GetxController {
         }
 
         if (data.languageData != null && data.languageData!.isNotEmpty) {
-          await StorageHelper.saveLanguages(data.languageData!);
+        await _saveLanguagesAndSync(data.languageData);
         }
         if (isRememberMe.value) {
           await StorageHelper.saveRememberedLogin(
@@ -771,7 +780,7 @@ class AuthController extends GetxController {
           await StorageHelper.saveRoleComponent(data.roleComponent!);
         }
         if (data.languageData != null && data.languageData!.isNotEmpty) {
-          await StorageHelper.saveLanguages(data.languageData!);
+        await _saveLanguagesAndSync(data.languageData);
         }
         await StorageHelper.saveLoginStatus(true);
         Get.offAllNamed(AppRoutes.dashboard);
@@ -1120,7 +1129,7 @@ class _BiometricEnableScreenState extends State<_BiometricEnableScreen> {
     try {
       final auth = LocalAuthentication();
       final didAuthenticate = await auth.authenticate(
-        localizedReason: 'Authenticate to enable biometric login',
+        localizedReason: 'authenticate_to_enable_biometric'.tr,
         biometricOnly: true,
       );
       if (!mounted) return;
@@ -1129,8 +1138,8 @@ class _BiometricEnableScreenState extends State<_BiometricEnableScreen> {
       } else {
         setState(() => _loading = false);
         Get.snackbar(
-          'Biometric',
-          'Authentication failed',
+          'biometric'.tr,
+          'authentication_failed'.tr,
           colorText: Colors.white,
           backgroundColor: Colors.red,
         );
@@ -1139,8 +1148,8 @@ class _BiometricEnableScreenState extends State<_BiometricEnableScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
       Get.snackbar(
-        'Biometric',
-        'Authentication failed',
+        'biometric'.tr,
+        'authentication_failed'.tr,
         colorText: Colors.white,
         backgroundColor: Colors.red,
       );
@@ -1170,7 +1179,7 @@ class _BiometricEnableScreenState extends State<_BiometricEnableScreen> {
               Icon(Icons.fingerprint, size: 72, color: colorScheme.primary),
               const SizedBox(height: 20),
               Text(
-                'Enable Biometric Login',
+                'enable_biometric_login'.tr,
                 textAlign: TextAlign.center,
                 style: textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
@@ -1180,10 +1189,10 @@ class _BiometricEnableScreenState extends State<_BiometricEnableScreen> {
               const SizedBox(height: 12),
               Text(
                 _checking
-                    ? 'Checking biometric availability...'
+                    ? 'checking_biometric_availability'.tr
                     : _supported
-                    ? 'Enable biometric login for faster and secure access.'
-                    : 'Biometric authentication is not available on this device.',
+                    ? 'enable_biometric_desc'.tr
+                    : 'biometric_not_available'.tr,
                 textAlign: TextAlign.center,
                 style: textTheme.bodyMedium?.copyWith(
                   color: colorScheme.onSurfaceVariant,
@@ -1197,7 +1206,7 @@ class _BiometricEnableScreenState extends State<_BiometricEnableScreen> {
                       onPressed: _loading
                           ? null
                           : () => Get.back(result: false),
-                      child: const Text('Skip'),
+                      child: Text('skip'.tr),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1217,7 +1226,7 @@ class _BiometricEnableScreenState extends State<_BiometricEnableScreen> {
                           ),
                         ),
                       )
-                          : const Text('Enable'),
+                          : Text('enable'.tr),
                     ),
                   ),
                 ],

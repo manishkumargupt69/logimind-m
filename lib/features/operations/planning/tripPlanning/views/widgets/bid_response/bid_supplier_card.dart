@@ -9,6 +9,7 @@ class BidSupplierCard extends StatelessWidget {
   final BidSummarySupplier supplier;
   final bool isSelected;
   final bool canSelect;
+  final bool isRowConfirmed;
   final VoidCallback onSelect;
   final VoidCallback onLockedTap;
 
@@ -19,6 +20,7 @@ class BidSupplierCard extends StatelessWidget {
     required this.supplier,
     required this.isSelected,
     required this.canSelect,
+    this.isRowConfirmed = false,
     required this.onSelect,
     required this.onLockedTap,
   });
@@ -29,6 +31,10 @@ class BidSupplierCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final resp = supplier.response;
     final isVehicle = type == 'VEHICLE';
+
+    final isConfirmedSupplier = (detail.selectedBidSupplierId != null &&
+            detail.selectedBidSupplierId == supplier.bidSupplierId) ||
+        (isSelected && isRowConfirmed);
 
     // Calculate Vs Asking %
     String? vsAskingText;
@@ -49,20 +55,24 @@ class BidSupplierCard extends StatelessWidget {
       }
     }
 
-    return Container(
+    final cardContent = Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: isSelected
-            ? theme.primaryColor.withValues(alpha: 0.06)
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.3),
+        color: isConfirmedSupplier
+            ? const Color(0xFFF0FDF4)
+            : (isSelected
+                ? theme.primaryColor.withValues(alpha: 0.06)
+                : scheme.surfaceContainerHighest.withValues(alpha: 0.3)),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isSelected
-              ? theme.primaryColor
-              : (resp != null
-                  ? theme.primaryColor.withValues(alpha: 0.35)
-                  : theme.dividerColor.withValues(alpha: 0.4)),
-          width: isSelected ? 1.5 : 1.0,
+          color: isConfirmedSupplier
+              ? const Color(0xFF16A34A)
+              : (isSelected
+                  ? theme.primaryColor
+                  : (resp != null
+                      ? theme.primaryColor.withValues(alpha: 0.35)
+                      : theme.dividerColor.withValues(alpha: 0.4))),
+          width: (isSelected || isConfirmedSupplier) ? 1.5 : 1.0,
         ),
       ),
       padding: const EdgeInsets.all(10),
@@ -82,16 +92,50 @@ class BidSupplierCard extends StatelessWidget {
                         ? (isSelected
                             ? Icons.radio_button_checked
                             : Icons.radio_button_unchecked)
-                        : (isSelected
-                            ? Icons.check_circle
-                            : Icons.lock_outline),
+                        : (isConfirmedSupplier
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked),
                     size: 20,
-                    color: isSelected
-                        ? theme.primaryColor
-                        : Colors.grey.shade400,
+                    color: canSelect
+                        ? (isSelected
+                            ? theme.primaryColor
+                            : Colors.grey.shade400)
+                        : (isConfirmedSupplier
+                            ? const Color(0xFF16A34A)
+                            : Colors.grey.shade300),
                   ),
                 ),
               ),
+
+              // Confirmed badge if supplier is confirmed
+              if (isConfirmedSupplier) ...[
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FDF4),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: const Color(0xFFBBF7D0)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.check_circle,
+                          size: 11, color: Color(0xFF16A34A)),
+                      const SizedBox(width: 3),
+                      Text(
+                        isVehicle ? 'Confirmed' : 'Selected',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF16A34A),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
 
               // Ranking Badge (L1, L2, etc.)
               if (resp?.ranking != null &&
@@ -162,7 +206,9 @@ class BidSupplierCard extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.w900,
                         fontSize: 14,
-                        color: theme.primaryColor,
+                        color: isConfirmedSupplier
+                            ? const Color(0xFF16A34A)
+                            : theme.primaryColor,
                       ),
                     ),
                     if (vsAskingText != null)
@@ -372,5 +418,14 @@ class BidSupplierCard extends StatelessWidget {
         ],
       ),
     );
+
+    if (isRowConfirmed && !isConfirmedSupplier) {
+      return Opacity(
+        opacity: 0.55,
+        child: cardContent,
+      );
+    }
+
+    return cardContent;
   }
 }

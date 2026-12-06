@@ -110,16 +110,16 @@ class AuthScreen extends GetView<AuthController> {
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(
+                          children: [
+                            const Icon(
                               Icons.devices_rounded,
                               color: Colors.white,
                               size: 13,
                             ),
-                            SizedBox(width: 4),
+                            const SizedBox(width: 4),
                             Text(
-                              'Active Sessions',
-                              style: TextStyle(
+                              'active_sessions'.tr,
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -310,7 +310,7 @@ class AuthScreen extends GetView<AuthController> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Active Sessions',
+                            'active_sessions'.tr,
                             style: textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: _kBrandPrimary,
@@ -366,7 +366,7 @@ class AuthScreen extends GetView<AuthController> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Device limit reached for this account',
+                      'device_limit_reached'.tr,
                       style: textTheme.bodySmall?.copyWith(
                         color: const Color(0xFF64748B),
                         fontSize: 12,
@@ -431,7 +431,7 @@ class AuthScreen extends GetView<AuthController> {
               padding: const EdgeInsets.symmetric(vertical: 24),
               alignment: Alignment.center,
               child: Text(
-                'No active sessions found',
+                'no_active_sessions'.tr,
                 style: textTheme.bodyMedium?.copyWith(
                   color: const Color(0xFF94A3B8),
                 ),
@@ -729,9 +729,9 @@ class AuthScreen extends GetView<AuthController> {
                 ),
               ),
               icon: const Icon(Icons.arrow_back_rounded, size: 15),
-              label: const Text(
-                'Back to Sign In',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              label: Text(
+                'back_to_sign_in'.tr,
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               ),
             ),
           ),
@@ -951,7 +951,7 @@ class AuthScreen extends GetView<AuthController> {
                           style: textStyle,
                           decoration: InputDecoration(
                             filled: false,
-                            hintText: "Username / Email / Phone",
+                            hintText: 'username_email_phone'.tr,
                             hintStyle: hintStyle,
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 20,
@@ -983,14 +983,14 @@ class AuthScreen extends GetView<AuthController> {
                           LengthLimitingTextInputFormatter(4),
                           FilteringTextInputFormatter.digitsOnly,
                         ],
-                        textAlign: TextAlign.center,
+                        textAlign: TextAlign.left,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => controller.onAuthAction(),
                         style: textStyle,
                         decoration: InputDecoration(
                           filled: false,
                           hintText: controller.unlockMode.value
-                              ? 'Unlock with MPIN'
+                              ? 'unlock_with_mpin'.tr
                               : 'enter_mpin'.tr,
                           hintStyle: hintStyle,
                           contentPadding: const EdgeInsets.symmetric(
@@ -1086,8 +1086,8 @@ class AuthScreen extends GetView<AuthController> {
           Obx(() {
             final method = controller.loginMethod.value;
             final label = method == 'phone'
-                ? 'Send OTP'
-                : (method == 'mpin' ? 'Unlock' : 'login'.tr);
+                ? 'send_otp'.tr
+                : (method == 'mpin' ? 'unlock'.tr : 'login'.tr);
             return GestureDetector(
               onTap: controller.isLoading.value
                   ? null

@@ -250,14 +250,14 @@ class ProfileScreen extends GetView<ProfileController> {
       padding: const EdgeInsets.symmetric(horizontal: 0),
       child: Column(
         children: [
-          _buildSectionHeader(context, 'Personal Details'),
+          _buildSectionHeader(context, 'personal_details'.tr),
           const SizedBox(height: 10),
           _buildCard(context, [
             // Row 1: Employee Code (Full width at the top)
             Obx(() => _buildProfileItem(
               context: context,
               icon: Icons.badge_outlined,
-              label: 'Employee Code',
+              label: 'label.employeeCode'.tr,
               value: controller.employeeCode.value,
               color: Colors.amber,
             )),
@@ -270,7 +270,7 @@ class ProfileScreen extends GetView<ProfileController> {
                   child: Obx(() => _buildProfileItem(
                     context: context,
                     icon: Icons.phone_outlined,
-                    label: 'Mobile',
+                    label: 'label.mobile'.tr,
                     value: controller.userMobile.value,
                     color: Colors.green,
                   )),
@@ -284,7 +284,7 @@ class ProfileScreen extends GetView<ProfileController> {
                   child: Obx(() => _buildProfileItem(
                     context: context,
                     icon: Icons.cake_outlined,
-                    label: 'Date of Birth',
+                    label: 'label.dob'.tr,
                     value: controller.userDob.value,
                     color: Colors.pink,
                   )),
@@ -297,7 +297,7 @@ class ProfileScreen extends GetView<ProfileController> {
             Obx(() => _buildProfileItem(
               context: context,
               icon: Icons.work_outline,
-              label: 'Designation',
+              label: 'label.designation'.tr,
               value: controller.designation.value,
               color: Colors.teal,
             )),
@@ -439,7 +439,7 @@ class ProfileScreen extends GetView<ProfileController> {
       padding: const EdgeInsets.symmetric(horizontal: 0),
       child: Column(
         children: [
-          _buildSectionHeader(context, 'Preferences'),
+          _buildSectionHeader(context, 'preferences'.tr),
           const SizedBox(height: 10),
           _buildCard(context, [
             // 1. Financial Year Selection

@@ -5,6 +5,24 @@ import 'package:intl/intl.dart';
 class FormattingUtils {
   FormattingUtils._();
 
+  // Pre-initialized cached formatters to avoid parsing format patterns on every widget rebuild
+  static final DateFormat _dateTimeFmt = DateFormat('dd MMM yyyy, hh:mm a');
+  static final DateFormat _shortDateTimeFmt = DateFormat('dd-MMM-yy hh:mm a');
+  static final NumberFormat _currencyFmt = NumberFormat.currency(
+    symbol: '',
+    decimalDigits: 2,
+  );
+  static final NumberFormat _indianGroupingFmt = NumberFormat('#,##,###');
+  static final List<DateFormat> _fallbackDateParsers = [
+    DateFormat('dd-MM-yyyy HH:mm:ss'),
+    DateFormat('dd-MM-yyyy HH:mm'),
+    DateFormat('dd/MM/yyyy HH:mm'),
+    DateFormat('dd-MM-yyyy'),
+    DateFormat('dd/MM/yyyy'),
+    DateFormat('yyyy-MM-dd HH:mm:ss'),
+    DateFormat('yyyy-MM-dd HH:mm'),
+  ];
+
   static String s(dynamic v) => (v == null) ? '' : v.toString();
 
   static Map<String, dynamic>? map(dynamic v) {
@@ -33,7 +51,7 @@ class FormattingUtils {
   static String formatDateTime(dynamic v) {
     final dt = parseDateTime(v);
     if (dt == null) return '';
-    return DateFormat('dd MMM yyyy, hh:mm a').format(dt);
+    return _dateTimeFmt.format(dt);
   }
 
   /// Checks if a value is non-null and not an empty or placeholder string.
@@ -62,24 +80,14 @@ class FormattingUtils {
     try {
       final parsed = DateTime.tryParse(str);
       if (parsed != null) {
-        return DateFormat('dd-MMM-yy hh:mm a').format(parsed.toLocal());
+        return _shortDateTimeFmt.format(parsed.toLocal());
       }
     } catch (_) {}
 
-    final formats = [
-      'dd-MM-yyyy HH:mm:ss',
-      'dd-MM-yyyy HH:mm',
-      'dd/MM/yyyy HH:mm',
-      'dd-MM-yyyy',
-      'dd/MM/yyyy',
-      'yyyy-MM-dd HH:mm:ss',
-      'yyyy-MM-dd HH:mm',
-    ];
-
-    for (final fmt in formats) {
+    for (final parser in _fallbackDateParsers) {
       try {
-        final parsed = DateFormat(fmt).parse(str);
-        return DateFormat('dd-MMM-yy hh:mm a').format(parsed);
+        final parsed = parser.parse(str);
+        return _shortDateTimeFmt.format(parsed);
       } catch (_) {}
     }
 
@@ -139,7 +147,7 @@ class FormattingUtils {
 
   static String money(num v) {
     if (v == 0) return '-';
-    return NumberFormat.currency(symbol: '', decimalDigits: 2).format(v).trim();
+    return _currencyFmt.format(v).trim();
   }
 
   static List<Widget> instructionsRows(dynamic v, Widget Function(String label, String value) buildRow) {
@@ -222,13 +230,6 @@ class FormattingUtils {
   }
 
   /// Formats any numeric value or String to the specified decimal places.
-  ///
-  /// Examples:
-  /// - `formatDecimal(0.15, decimals: 2)` -> `"0.15"`
-  /// - `formatDecimal(0.1567, decimals: 2)` -> `"0.16"`
-  /// - `formatDecimal("0.1500", decimals: 2)` -> `"0.15"`
-  /// - `formatDecimal(1.500, decimals: 2, trimTrailingZeros: true)` -> `"1.5"`
-  /// - `formatDecimal(null, fallback: "—")` -> `"—"`
   static String formatDecimal(
     dynamic value, {
     int decimals = 2,
@@ -264,8 +265,7 @@ class FormattingUtils {
 
     if (useGrouping) {
       final parts = formatted.split('.');
-      final intPart =
-          NumberFormat('#,##,###').format(int.tryParse(parts[0]) ?? 0);
+      final intPart = _indianGroupingFmt.format(int.tryParse(parts[0]) ?? 0);
       return parts.length > 1 ? '$intPart.${parts[1]}' : intPart;
     }
 
@@ -286,8 +286,6 @@ class FormattingUtils {
 
 /// Extension on [num] (e.g. [double], [int]) for easy rounding and decimal formatting.
 extension AppNumberFormattingExtension on num {
-  /// Formats the number to [decimals] fixed places (default: 2).
-  /// Optional [trimTrailingZeros] strips redundant zeros (e.g. `1.50` -> `1.5`, `1.00` -> `1`).
   String toFixed([int decimals = 2, bool trimTrailingZeros = false]) {
     return FormattingUtils.formatDecimal(
       this,
@@ -296,7 +294,6 @@ extension AppNumberFormattingExtension on num {
     );
   }
 
-  /// Mathematically rounds the number to [decimals] decimal places and returns a [double].
   double roundTo([int decimals = 2]) {
     return FormattingUtils.roundTo(this, decimals: decimals) ?? toDouble();
   }
@@ -304,9 +301,6 @@ extension AppNumberFormattingExtension on num {
 
 /// Extension on nullable [String] for safe, easy parsing and decimal formatting.
 extension AppStringNumberFormattingExtension on String? {
-  /// Safely parses and formats a nullable string number to [decimals] places (default: 2).
-  /// If null or invalid, returns [fallback] (default: `'—'`).
-  /// Optional [trimTrailingZeros] strips redundant zeros.
   String toFixed([
     int decimals = 2,
     bool trimTrailingZeros = false,
@@ -320,7 +314,6 @@ extension AppStringNumberFormattingExtension on String? {
     );
   }
 
-  /// Safely parses and mathematically rounds to [decimals] decimal places, returning a [double?].
   double? roundTo([int decimals = 2]) {
     return FormattingUtils.roundTo(this, decimals: decimals);
   }

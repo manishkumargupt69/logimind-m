@@ -27,29 +27,16 @@ class MechanicAssignmentRepository {
         "limit": limit,
         "sortBy": sortBy,
         "sortOrder": sortOrder,
-        "search": searchQuery.trim().isNotEmpty ? searchQuery.trim() : "",
         "workItemId": workItemId,
-        "filters": activeFilters,
-        "include": {
-          "workGroup": {
-            "select": {
-              "itemWorkSubGroup": {
-                "select": {"codeValue": true}
-              }
-            }
-          },
-          "jobSheet": {
-            "select": {
-              "id": true,
-              "jobSheetNumber": true,
-              "vehicleNumber": true,
-            }
-          },
-          "workItem": {
-            "select": {"itemName": true}
-          }
-        }
       };
+
+      if (searchQuery.trim().isNotEmpty) {
+        payload["search"] = searchQuery.trim();
+      }
+
+      if (activeFilters.isNotEmpty) {
+        payload["filters"] = activeFilters;
+      }
 
       if (isReassignMode) {
         payload["reAssign"] = true;

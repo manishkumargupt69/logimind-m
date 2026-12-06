@@ -323,7 +323,7 @@ class TripExecutionDetailController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error fetching trip details: $e');
-      SnackbarHelper.showError('Error loading trip details: ${e.toString()}');
+      SnackbarHelper.showError('Error loading trip details: ${e.toString()}', title: "Error");
     } finally {
       isLoading.value = false;
     }
@@ -642,6 +642,7 @@ class TripExecutionDetailController extends GetxController {
         eventType: eventType,
         eventDateTime: eventDateTime,
         remarks: remarks,
+
       );
 
       if (result.isSuccess) {
@@ -651,16 +652,16 @@ class TripExecutionDetailController extends GetxController {
           selectedSegmentIndex.value = getFirstActiveSegmentIndex();
         }
         Future.delayed(const Duration(milliseconds: 150), () {
-          SnackbarHelper.showSuccess(result.message);
+          SnackbarHelper.showSuccess(result.message, title: "Success");
         });
         return true;
       } else {
-        SnackbarHelper.showError(result.message);
+        SnackbarHelper.showError(result.message, title: "Error");
         return false;
       }
     } catch (e) {
       debugPrint('Error submitting route segment event: $e');
-      SnackbarHelper.showError('Failed to record $eventType: ${e.toString()}');
+      SnackbarHelper.showError('Failed to record $eventType: ${e.toString()}', title: "Error");
       return false;
     } finally {
       isSavingEvent.value = false;
@@ -673,6 +674,7 @@ class TripExecutionDetailController extends GetxController {
     required DateTime eventDateTime,
     required String remarks,
     required List<Map<String, dynamic>> items,
+    String? bayId,
   }) async {
     try {
       isSavingEvent.value = true;
@@ -682,7 +684,10 @@ class TripExecutionDetailController extends GetxController {
         eventType: eventType,
         eventDateTime: eventDateTime,
         remarks: remarks,
+
         items: items,
+        bayId: bayId,
+  
       );
 
       if (result.isSuccess) {
@@ -691,16 +696,16 @@ class TripExecutionDetailController extends GetxController {
         clearScanSession();
         await fetchTripDetails();
         Future.delayed(const Duration(milliseconds: 150), () {
-          SnackbarHelper.showSuccess(result.message);
+          SnackbarHelper.showSuccess(result.message, title: "Success");
         });
         return true;
       } else {
-        SnackbarHelper.showError(result.message);
+        SnackbarHelper.showError(result.message, title: "Error");
         return false;
       }
     } catch (e) {
       debugPrint('Error submitting CN event: $e');
-      SnackbarHelper.showError('Failed to record $eventType: ${e.toString()}');
+      SnackbarHelper.showError('Failed to record $eventType: ${e.toString()}', title: "Error");
       return false;
     } finally {
       isSavingEvent.value = false;
@@ -713,6 +718,7 @@ class TripExecutionDetailController extends GetxController {
     required String cnNumber,
     required DateTime eventDateTime,
     required num qty,
+    String? bayId,
     required String remarks,
   }) async {
     return submitBatchCnEvents(
@@ -720,6 +726,8 @@ class TripExecutionDetailController extends GetxController {
       eventType: eventType,
       eventDateTime: eventDateTime,
       remarks: remarks,
+
+      bayId: bayId,
       items: [
         {"cnNumber": cnNumber, "qty": qty},
       ],
@@ -804,6 +812,7 @@ class TripExecutionDetailController extends GetxController {
         reason: reason,
         transhipmentDateTime: transhipmentDateTime,
         remarks: remarks,
+
         remainingKm: remainingKm,
         shiftedGhus: shiftedGhus,
       );
@@ -862,6 +871,7 @@ class TripExecutionDetailController extends GetxController {
         cnNumber: cnNumber,
         podOk: podOk,
         remarks: remarks,
+
         documentTypeId: documentTypeId,
         documentTypeCode: documentTypeCode,
         documentNumber: documentNumber,
@@ -957,6 +967,66 @@ class TripExecutionDetailController extends GetxController {
       return false;
     } finally {
       isSubmittingSkip.value = false;
+    }
+  }
+
+  final RxBool isSubmittingEvent = false.obs;
+
+  String get lastEventName {
+    final detail = tripDetail.value;
+    if (detail == null) return 'None';
+    final raw = detail.rawJson;
+    final lastEventSub = raw['lastEventSubEvent']?.toString();
+    if (lastEventSub != null && lastEventSub.trim().isNotEmpty) {
+      return lastEventSub.trim();
+    }
+    final lastDetails = raw['lastEventDetails'];
+    if (lastDetails is Map && lastDetails['name'] != null) {
+      final name = lastDetails['name'].toString().trim();
+      if (name.isNotEmpty) return name;
+    }
+    if (detail.tripEvents.isNotEmpty) {
+      final last = detail.tripEvents.last;
+      if (last is Map) {
+        final evName = last['eventName'] ?? last['event']?['nameCode'] ?? last['eventCode'];
+        if (evName != null && evName.toString().trim().isNotEmpty) {
+          return evName.toString().trim();
+        }
+      }
+    }
+    return 'None';
+  }
+
+  /// Adds a trip event and sub-event, then refreshes trip details.
+  Future<bool> addTripEvent({
+    required String eventId,
+    String? subEventId,
+    required DateTime eventDate,
+    String remark = '',
+  }) async {
+    try {
+      isSubmittingEvent.value = true;
+      final result = await _repository.addTripEvent(
+        tripId: tripId,
+        eventId: eventId,
+        subEventId: subEventId,
+        eventDate: eventDate,
+        remark: remark,
+      );
+
+      if (result.isSuccess) {
+        await fetchTripDetails();
+        SnackbarHelper.showSuccess(result.message, title: 'Success');
+        return true;
+      } else {
+        SnackbarHelper.showError(result.message, title: 'Error');
+        return false;
+      }
+    } catch (e) {
+      SnackbarHelper.showError('Error adding trip event: $e', title: 'Error');
+      return false;
+    } finally {
+      isSubmittingEvent.value = false;
     }
   }
 

@@ -2,6 +2,7 @@ class DeConsolidationItem {
   final String id;
   final String fcId;
   final String fcNumber;
+  final String? cnId;
   final String cnNumber;
   final String ghuNumber;
   final String ghuName;
@@ -26,6 +27,7 @@ class DeConsolidationItem {
   final String? deconsolidationStatus;
   bool scan;
   bool damage;
+  int depsCount;
   final List<dynamic> details;
   final List<dynamic> gcs;
   final Map<String, dynamic> rawJson;
@@ -34,6 +36,7 @@ class DeConsolidationItem {
     required this.id,
     this.fcId = '',
     this.fcNumber = '',
+    this.cnId,
     this.cnNumber = '',
     this.ghuNumber = '',
     this.ghuName = '',
@@ -58,10 +61,38 @@ class DeConsolidationItem {
     this.deconsolidationStatus,
     this.scan = false,
     this.damage = false,
+    this.depsCount = 0,
     this.details = const [],
     this.gcs = const [],
     required this.rawJson,
   });
+
+  /// Returns unit weight per package. Falls back to calculating totalWeight / quantity if weight is missing.
+  num get unitWeight {
+    if (weight != null && weight! > 0) return _cleanNum(weight!);
+    final qty = (quantity != null && quantity! > 0) ? quantity! : 1;
+    if (totalWeight != null && totalWeight! > 0) {
+      return _cleanNum(totalWeight! / qty);
+    }
+    return 0;
+  }
+
+  /// Returns unit volume per package. Falls back to calculating totalVolume / quantity if volume is missing.
+  num get unitVolume {
+    if (volume != null && volume! > 0) return _cleanNum(volume!);
+    final qty = (quantity != null && quantity! > 0) ? quantity! : 1;
+    if (totalVolume != null && totalVolume! > 0) {
+      return _cleanNum(totalVolume! / qty);
+    }
+    return 0;
+  }
+
+  static num _cleanNum(num value) {
+    if (value == value.roundToDouble()) {
+      return value.toInt();
+    }
+    return double.parse(value.toStringAsFixed(2));
+  }
 
   factory DeConsolidationItem.fromJson(
     Map<String, dynamic> json, {
@@ -81,6 +112,7 @@ class DeConsolidationItem {
       id: json['id']?.toString() ?? '',
       fcId: json['fcId']?.toString() ?? parentFcId ?? '',
       fcNumber: json['fcNumber']?.toString() ?? parentFcNumber ?? '',
+      cnId: json['cnId']?.toString() ?? json['gcId']?.toString(),
       cnNumber: json['cnNumber']?.toString() ??
           json['gcNumber']?.toString() ??
           json['docNumber']?.toString() ??
@@ -104,8 +136,8 @@ class DeConsolidationItem {
       outputGHUNumber: json['outputGHUNumber']?.toString(),
       fcDate: json['fcDate']?.toString(),
       quantity: json['quantity'] as num?,
-      weight: (json['totalWeight'] ?? json['weight']) as num?,
-      volume: (json['totalVolume'] ?? json['volume']) as num?,
+      weight: (json['weight'] ?? json['unitWeight']) as num?,
+      volume: (json['volume'] ?? json['unitVolume']) as num?,
       totalWeight: (json['totalWeight'] ?? json['weight']) as num?,
       totalVolume: (json['totalVolume'] ?? json['volume']) as num?,
       originalPackageCount: json['originalPackageCount'] as num?,
@@ -114,6 +146,7 @@ class DeConsolidationItem {
       deconsolidationStatus: json['deconsolidationStatus']?.toString(),
       scan: isScanned,
       damage: isDamaged,
+      depsCount: (json['depsCount'] as num?)?.toInt() ?? 0,
       details: (json['details'] as List?) ?? [],
       gcs: (json['gcs'] as List?) ?? [],
       rawJson: json,
@@ -124,6 +157,8 @@ class DeConsolidationItem {
     final map = Map<String, dynamic>.from(rawJson);
     map['scan'] = scan;
     map['damage'] = damage;
+    map['depsCount'] = depsCount;
+    if (cnId != null) map['cnId'] = cnId;
     return map;
   }
 }

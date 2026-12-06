@@ -71,7 +71,7 @@ class ChatMessageBubble extends StatelessWidget {
                 GestureDetector(
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: message.message));
-                    SnackbarHelper.showSuccess('Message copied to clipboard');
+                    SnackbarHelper.showSuccess('Message copied to clipboard', title: "Success");
                   },
                   child: Icon(
                     Icons.copy_all_outlined,

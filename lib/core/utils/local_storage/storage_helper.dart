@@ -40,7 +40,15 @@ class StorageHelper {
   static const String _profileImageKey = 'profile_image_path';
   static const String _baseUrlKey = 'selected_base_url';
   static const String _localMpinKey = 'local_mpin_hash';
+  static const String _defaultWeightUomKey = 'default_weight_uom';
+  static const String _defaultVolumeUomKey = 'default_volume_uom';
+  static const String _defaultDistanceUomKey = 'default_distance_uom';
+  static const String _localizedMenuPrefix = 'localized_menu_names_';
+  static const String _uiLabelsPrefix = 'localized_ui_labels_';
   static final FlutterSecureStorage _secure = const FlutterSecureStorage();
+
+  // In-memory cache for 0ms synchronous/fast header access
+  static String? _cachedLanguage;
 
   static String _credentialKey(String userId) {
     final normalized = userId.trim().toLowerCase();
@@ -60,10 +68,12 @@ class StorageHelper {
     return prefs.getString(_baseUrlKey);
   }
 
-  // Save language code
+  // Save language code (normalized to 2-letter code and cached in memory)
   static Future<void> saveLanguage(String languageCode) async {
+    final normalized = languageCode.trim().split('_').first.split('-').first.toLowerCase();
+    _cachedLanguage = normalized;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_languageKey, languageCode);
+    await prefs.setString(_languageKey, normalized);
   }
 
   // Save available languages
@@ -84,10 +94,15 @@ class StorageHelper {
     return [];
   }
 
-  // Get saved language code
+  // Get saved language code (0ms from in-memory cache after first read)
   static Future<String?> getLanguage() async {
+    if (_cachedLanguage != null) return _cachedLanguage;
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_languageKey);
+    final saved = prefs.getString(_languageKey);
+    if (saved != null && saved.trim().isNotEmpty) {
+      _cachedLanguage = saved.trim().split('_').first.split('-').first.toLowerCase();
+    }
+    return _cachedLanguage;
   }
 
   // Save theme mode: 'system' | 'light' | 'dark'
@@ -163,7 +178,7 @@ class StorageHelper {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(selectedCompanyKey);
   }
-  
+
   static Future<void> saveSelectedCompanyId(String companyId) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(selectedCompanyIdKey, companyId);
@@ -185,7 +200,7 @@ class StorageHelper {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(selectedBranchKey);
   }
-  
+
   static Future<void> saveSelectedBranchId(String branchId) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(selectedBranchIdKey, branchId);
@@ -207,7 +222,7 @@ class StorageHelper {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(selectedRoleKey);
   }
-  
+
   static Future<void> saveSelectedRoleId(String roleId) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(selectedRoleIdKey, roleId);
@@ -229,7 +244,7 @@ class StorageHelper {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(isLoggedInKey) ?? false;
   }
-  
+
   // Save token
   static Future<void> saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
@@ -269,9 +284,6 @@ class StorageHelper {
     await prefs.remove(userDetailsKey);
     await prefs.remove(tokenKey);
     await prefs.remove(tokenExpiryKey);
-    // Note: We keep biometric settings even after logout to avoid re-prompting every time
-    // await prefs.remove(biometricEnabledKey);
-    // await prefs.remove(biometricPromptedKey);
     await prefs.remove(financialYearKey);
     await prefs.remove(selectedFinancialYearKey);
     await prefs.remove(selectedCompanyKey);
@@ -284,6 +296,7 @@ class StorageHelper {
   }
 
   static Future<void> clearAllLocalData() async {
+    _cachedLanguage = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     await _secure.deleteAll();
@@ -489,5 +502,99 @@ class StorageHelper {
       return decodedData.map((e) => MenuComponent.fromJson(e)).toList();
     }
     return [];
+  }
+
+  // Save default weight UOM code
+  static Future<void> saveDefaultWeightUom(String code) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_defaultWeightUomKey, code);
+  }
+
+  // Get default weight UOM code
+  static Future<String?> getDefaultWeightUom() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_defaultWeightUomKey);
+  }
+
+  // Save default volume UOM code
+  static Future<void> saveDefaultVolumeUom(String code) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_defaultVolumeUomKey, code);
+  }
+
+  // Get default volume UOM code
+  static Future<String?> getDefaultVolumeUom() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_defaultVolumeUomKey);
+  }
+
+  // Save default distance UOM code
+  static Future<void> saveDefaultDistanceUom(String code) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_defaultDistanceUomKey, code);
+  }
+
+  // Get default distance UOM code
+  static Future<String?> getDefaultDistanceUom() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_defaultDistanceUomKey);
+  }
+
+  // Save localized menu display names ({menuId: translatedComponentName}) per language
+  static Future<void> saveLocalizedMenuNames(
+    String langCode,
+    Map<String, String> names,
+  ) async {
+    final normalized =
+        langCode.trim().split('_').first.split('-').first.toLowerCase();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('$_localizedMenuPrefix$normalized', jsonEncode(names));
+  }
+
+  // Get cached localized menu display names for a language
+  static Future<Map<String, String>> getLocalizedMenuNames(
+    String langCode,
+  ) async {
+    final normalized =
+        langCode.trim().split('_').first.split('-').first.toLowerCase();
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = prefs.getString('$_localizedMenuPrefix$normalized');
+    if (encoded == null || encoded.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is Map) {
+        return decoded.map((k, v) => MapEntry(k.toString(), v.toString()));
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  // Save flattened backend uiLabels ({'section.key': 'translatedValue'}) per language
+  static Future<void> saveLocalizedUiLabels(
+    String langCode,
+    Map<String, String> labels,
+  ) async {
+    final normalized =
+        langCode.trim().split('_').first.split('-').first.toLowerCase();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('$_uiLabelsPrefix$normalized', jsonEncode(labels));
+  }
+
+  // Get cached flattened backend uiLabels for a language
+  static Future<Map<String, String>> getLocalizedUiLabels(
+    String langCode,
+  ) async {
+    final normalized =
+        langCode.trim().split('_').first.split('-').first.toLowerCase();
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = prefs.getString('$_uiLabelsPrefix$normalized');
+    if (encoded == null || encoded.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is Map) {
+        return decoded.map((k, v) => MapEntry(k.toString(), v.toString()));
+      }
+    } catch (_) {}
+    return {};
   }
 }

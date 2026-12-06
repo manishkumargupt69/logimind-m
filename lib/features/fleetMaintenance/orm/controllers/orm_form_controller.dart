@@ -80,7 +80,7 @@ class OrmFormController extends GetxController {
 
   // Dynamic Parts input selections
   final RxString partSourceType = 'STORE'.obs; // 'STORE' or 'MARKET'
-  final RxString partGroupId = ''.obs;
+  final RxString partGroupId = '23628e71-77af-4e5c-8973-4e3561df61f3'.obs;
   final RxString selectedNearestCityName = ''.obs;
   final RxString partSubGroupId = ''.obs;
   final RxString partItemId = ''.obs;
@@ -1356,7 +1356,7 @@ class OrmFormController extends GetxController {
     if (selectedWorkGroupId.value.isEmpty) {
       showCommonDialog(
         title: 'Validation',
-        message: 'Please select a Work Group',
+        message: 'Please select an Item Sub Group',
         isError: true,
       );
       return;

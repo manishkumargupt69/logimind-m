@@ -18,21 +18,19 @@ class TaskRepository {
     required int limit,
     required String searchQuery,
   }) async {
-    final payload = {
+    final payload = <String, dynamic>{
       "page": page,
       "limit": limit,
-      "search": searchQuery.trim(),
-      "filters": {},
+      if (searchQuery.trim().isNotEmpty) "search": searchQuery.trim(),
       "include": {
         "status": {
           "select": {"codeValue": true}
         },
         "workSubGroup": {
           "select": {
-            "itemWorkSubGroupName": true,
-            "itemWorkSubGroup": {
-              "select": {"id": true, "codeValue": true}
-            }
+            "id": true,
+            "itemSubGroupName": true,
+            "nameCode": true,
           }
         },
         "workItem": {

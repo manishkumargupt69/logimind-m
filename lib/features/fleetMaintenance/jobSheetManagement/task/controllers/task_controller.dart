@@ -149,8 +149,7 @@ class TaskController extends GetxController with PaginationMixin<MechanicTask> {
       }
     } catch (e) {
       dev.log("Error picking document: $e");
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError("Error picking document: $e");
+      SnackbarHelper.showError("Error picking document: $e", title: "Error");
     }
   }
 
@@ -235,8 +234,7 @@ class TaskController extends GetxController with PaginationMixin<MechanicTask> {
       driverComplaintAudioPath.value = audioDetails.driverComplaintAudioPath;
     } catch (e) {
       dev.log("Error fetching audio details: $e");
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError("Error fetching audio details: $e");
+      SnackbarHelper.showError("Error fetching audio details: $e", title: "Error");
     } finally {
       isLoadingAudioDetails.value = false;
     }

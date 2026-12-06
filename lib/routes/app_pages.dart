@@ -106,6 +106,7 @@ import '../features/auth/new_mpin/views/new_mpin_screen.dart';
 import '../features/auth/new_mpin/bindings/new_mpin_binding.dart';
 import '../features/settings/setting_screen.dart';
 import '../features/settings/setting_binding.dart';
+import 'package:transportation/features/settings/uom/default_uom_screen.dart';
 import '../features/profile/views/profile_screen.dart';
 import '../features/profile/bindings/profile_binding.dart';
 import 'package:transportation/features/vendorPortal/vendor_team/views/vendor_team_screen.dart';
@@ -144,6 +145,8 @@ import 'package:transportation/features/fleetMaintenance/tyreManagement/views/ty
 
 import 'package:transportation/features/fleetMaintenance/jobSheetManagement/mechanicAssignment/bindings/mechanic_assignment_binding.dart';
 import 'package:transportation/features/fleetMaintenance/jobSheetManagement/mechanicAssignment/views/mechanic_assignment_screen.dart';
+import 'package:transportation/features/fleetMaintenance/jobSheetManagement/mechanicWorkTransfer/bindings/mechanic_work_transfer_binding.dart';
+import 'package:transportation/features/fleetMaintenance/jobSheetManagement/mechanicWorkTransfer/views/mechanic_work_transfer_screen.dart';
 
 import 'package:transportation/features/fleetMaintenance/jobSheetManagement/task/bindings/task_binding.dart';
 import 'package:transportation/features/fleetMaintenance/jobSheetManagement/task/views/task_screen.dart';
@@ -229,6 +232,10 @@ class AppPages {
       name: AppRoutes.settings,
       page: () => const SettingScreen(),
       binding: SettingBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.defaultUom,
+      page: () => const DefaultUomScreen(),
     ),
     GetPage(
       name: AppRoutes.profile,
@@ -527,6 +534,11 @@ class AppPages {
   name: AppRoutes.mechanicAssignment,
   page: () => const MechanicAssignmentScreen(),
   binding: MechanicAssignmentBinding(),
+  ),
+  GetPage(
+    name: AppRoutes.mechanicWorkTransfer,
+    page: () => const MechanicWorkTransferScreen(),
+    binding: MechanicWorkTransferBinding(),
   ),
     GetPage(
       name: AppRoutes.task,

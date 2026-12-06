@@ -24,9 +24,10 @@ void main() async {
     Endpoints.baseUrl = savedBaseUrl;
   }
 
-  // Load saved language
+  // Load saved language & pre-hydrate cached backend uiLabels before first frame
   final langCode = await StorageHelper.getLanguage();
   Locale? initialLocale;
+  Map<String, String> initialCachedLabels = const {};
   if (langCode != null) {
     final parts = langCode.split('_');
     if (parts.length == 2) {
@@ -34,7 +35,8 @@ void main() async {
     } else if (parts.length == 1) {
       initialLocale = Locale(parts[0]);
     }
-  } //
+    initialCachedLabels = await StorageHelper.getLocalizedUiLabels(langCode);
+  }
 
   // Load saved theme
   final themeStr = await StorageHelper.getThemeMode();
@@ -77,6 +79,7 @@ void main() async {
   runApp(
     MyApp(
       initialLocale: initialLocale,
+      initialCachedLabels: initialCachedLabels,
       initialThemeMode: initialThemeMode,
       initialFontSizeMultiplier: fontSizeMultiplier,
       initialRoute: initialRoute,

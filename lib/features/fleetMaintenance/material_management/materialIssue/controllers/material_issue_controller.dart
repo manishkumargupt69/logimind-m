@@ -251,8 +251,7 @@ class MaterialIssueController extends GetxController with PaginationMixin<Materi
   void _handleResponse(dynamic res, String action) {
     if (res != null && res['status'] == 'success') {
       Get.back(); // Close Dialog
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showSuccess(res['message'] ?? "Material $action successfully");
+      SnackbarHelper.showSuccess(res['message'] ?? "Material $action successfully", title: "Success");
       refreshList();
     } else {
       showCommonDialog(title: "Error", message: res?['message'] ?? "Failed to $action material", isError: true);

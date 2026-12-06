@@ -8,6 +8,7 @@ class BidDetailCard extends StatelessWidget {
   final String type;
   final BidSummaryDetail detail;
   final bool canSelect;
+  final bool isRowConfirmed;
   final bool Function(String type, String detailKey, String bidSupplierId) isSupplierSelected;
   final void Function(String type, String detailKey, String bidSupplierId) onSelectSupplier;
   final VoidCallback onLockedTap;
@@ -17,6 +18,7 @@ class BidDetailCard extends StatelessWidget {
     required this.type,
     required this.detail,
     required this.canSelect,
+    this.isRowConfirmed = false,
     required this.isSupplierSelected,
     required this.onSelectSupplier,
     required this.onLockedTap,
@@ -97,6 +99,41 @@ class BidDetailCard extends StatelessWidget {
                             color: Colors.white,
                           ),
                         ),
+                        if (isRowConfirmed &&
+                            detail.selectedVendorName != null &&
+                            detail.selectedVendorName!.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF9C3),
+                              borderRadius: BorderRadius.circular(4),
+                              border:
+                                  Border.all(color: const Color(0xFFFDE047)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.lock,
+                                    size: 10, color: Color(0xFF854D0E)),
+                                const SizedBox(width: 3),
+                                Flexible(
+                                  child: Text(
+                                    detail.selectedVendorName!,
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF854D0E),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -223,6 +260,7 @@ class BidDetailCard extends StatelessWidget {
                       supplier: supplier,
                       isSelected: isSupplierSelected(type, detailKey, supplier.bidSupplierId ?? ''),
                       canSelect: canSelect,
+                      isRowConfirmed: isRowConfirmed,
                       onSelect: () => onSelectSupplier(type, detailKey, supplier.bidSupplierId ?? ''),
                       onLockedTap: onLockedTap,
                     ),

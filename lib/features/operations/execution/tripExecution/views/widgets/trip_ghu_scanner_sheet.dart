@@ -83,10 +83,12 @@ class _TripGhuScannerSheetState extends State<TripGhuScannerSheet> {
   void _handleCodeScanned(String code) {
     if (_isClosing) return;
 
+    // Haptic vibration feedback to confirm code detection
+    HapticFeedback.vibrate();
+
     final matched = widget.controller.scanByBarcode(code);
     if (matched) {
       SystemSound.play(SystemSoundType.click);
-      HapticFeedback.lightImpact();
 
       _recentlyScanned.add(code);
       setState(() {});

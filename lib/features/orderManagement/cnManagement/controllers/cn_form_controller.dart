@@ -9,6 +9,8 @@ import 'package:transportation/core/widgets/dialogs/common_dialog.dart';
 import 'package:transportation/core/enums/form_type.dart';
 import 'package:transportation/core/services/api/api_service.dart';
 import 'package:transportation/core/services/api/endpoints.dart';
+import 'package:http_parser/http_parser.dart';
+import 'package:transportation/core/utils/id_utils.dart';
 import 'package:transportation/core/utils/snackbar_helper.dart';
 import 'package:transportation/core/utils/local_storage/storage_helper.dart';
 import 'package:transportation/features/orderManagement/cnManagement/controllers/article_controller.dart';
@@ -62,8 +64,13 @@ class CnFormController extends GetxController
   final isSaving = false.obs;
   final editingGcStatusId = RxnString();
   final bookingStatus = ''.obs;
+  bool get isConfirmed {
+    final s = bookingStatus.value.trim().toLowerCase();
+    return s == 'confirmed' || s == 'delivered' || s == 'completed';
+  }
   final originalBookingJobs = <Map<String, dynamic>>[];
-  final isLoadingBootstrap = false.obs;
+  final isLoadingBootstrap = true.obs;
+  bool _isBootstrapping = false;
 
   bool validateBasicInfo() {
     if (selectedCustomerId.value == null || selectedCustomerId.value!.isEmpty) {
@@ -185,13 +192,19 @@ class CnFormController extends GetxController
   @override
   void onInit() {
     super.onInit();
-    Get.put(ArticleController());
     initChargeListeners();
     initExecutionPlanListeners();
-    ever(selectedConsignorId, (_) => checkAndFetchServiceNetwork());
-    ever(selectedConsigneeId, (_) => checkAndFetchServiceNetwork());
-    ever(selectedServiceId, (_) => checkAndFetchServiceNetwork());
-    ever(selectedSubServices, (_) => checkAndFetchServiceNetwork());
+
+    void onServiceNetworkTrigger(dynamic _) {
+      if (!isLoadingEdit.value && !isLoadingBootstrap.value) {
+        checkAndFetchServiceNetwork();
+      }
+    }
+
+    ever(selectedConsignorId, onServiceNetworkTrigger);
+    ever(selectedConsigneeId, onServiceNetworkTrigger);
+    ever(selectedServiceId, onServiceNetworkTrigger);
+    ever(selectedSubServices, onServiceNetworkTrigger);
 
     // Auto-fetch contract rates listeners
     ever(selectedCustomerId, (_) => checkAndFetchContractRate(triggeredByShipments: false));
@@ -205,11 +218,11 @@ class CnFormController extends GetxController
     ever(shipments, (_) => checkAndFetchContractRate(triggeredByShipments: true));
     ever(selectedVehicleTypeId, (_) => checkAndFetchContractRate(triggeredByShipments: false));
     loadWeightController.addListener(_debounceContractRateCall);
-
-    Future.microtask(bootstrap);
   }
 
   Future<void> bootstrap({String? createFromBookingId}) async {
+    if (_isBootstrapping) return;
+    _isBootstrapping = true;
     try {
       isLoadingBootstrap.value = true;
       resetFormState();
@@ -217,11 +230,32 @@ class CnFormController extends GetxController
       final selectedType = (args is Map ? args['formType'] as FormType? : null) ?? formType.value;
       initFormTypeControllers(selectedType);
 
+      final isBooking = formType.value == FormType.bookingRequest;
+      // Only register ArticleController in Booking Request mode (not used in CN mode)
+      if (isBooking && !Get.isRegistered<ArticleController>()) {
+        Get.put(ArticleController());
+      }
+
+      final isEditArg = args is Map && args['mode'] == 'edit';
+      final editId = isEditArg ? (args['id']?.toString() ?? '') : '';
+      if (isEditArg && editId.isNotEmpty) {
+        isEditMode.value = true;
+      }
+
       await loadSelectedBranch();
 
-      // Parallelize lookups and skip CN Types in Booking mode
-      await Future.wait([
-        if (formType.value == FormType.cn) fetchCnTypes(),
+      // Defer Add-modal-only lookups to background so they don't block initial form render
+      unawaited(fetchInstructionLookups());
+      unawaited(fetchTransactionDocuments());
+
+      Map<String, dynamic>? prefetchedEditData;
+      bool prefetchedEditAttempted = false;
+      bool customerLookupsPreloaded = false;
+      bool parentAttachmentsChecked = false;
+
+      // Essential lookups needed before restoring form fields/lists
+      final essentialLookupsFuture = Future.wait([
+        if (!isBooking) fetchCnTypes(),
         fetchCustomers(),
         fetchRiskCovers(),
         fetchBrStatuses(),
@@ -229,10 +263,44 @@ class CnFormController extends GetxController
         fetchLoadWeightUoms(),
         fetchVehicleTypes(),
         fetchChargeLookups(),
-        fetchInstructionLookups(),
-        fetchTransactionDocuments(),
         fetchMaterialList(),
         fetchGhuList(),
+      ]);
+
+      // In edit mode, fetch record details + customer-dependent lookups in parallel with essential lookups
+      Future<void> prefetchEditFuture() async {
+        if (!isEditArg || editId.isEmpty) return;
+        prefetchedEditAttempted = true;
+        final data = await _fetchGcDetails(editId);
+        if (data == null) return;
+        prefetchedEditData = data;
+
+        final customerId = data['customerId']?.toString() ?? '';
+        final bookingId = data['bookingId']?.toString() ?? '';
+        final needsParentAttachments = !isBooking &&
+            (data['attachments'] == null || (data['attachments'] as List).isEmpty) &&
+            bookingId.isNotEmpty;
+
+        await Future.wait([
+          if (customerId.isNotEmpty) ...[
+            fetchContracts(customerId: customerId),
+            fetchConsignors(customerId: customerId),
+            if (!isBooking) fetchBookingList(customerId: customerId),
+            fetchBillingParties(customerId: customerId),
+          ],
+          if (needsParentAttachments)
+            _fetchParentBookingAttachmentsInto(bookingId, editId, data),
+        ]);
+
+        if (customerId.isNotEmpty) {
+          customerLookupsPreloaded = true;
+        }
+        parentAttachmentsChecked = true;
+      }
+
+      await Future.wait([
+        essentialLookupsFuture,
+        prefetchEditFuture(),
       ]);
       rebuildExecutionPlanRows();
 
@@ -243,15 +311,19 @@ class CnFormController extends GetxController
         }
       } else if (createFromBookingId != null && createFromBookingId.isNotEmpty) {
         await initFromBookingForCn(createFromBookingId);
-      } else if (args is Map && args['mode'] == 'edit') {
-        final id = args['id']?.toString() ?? '';
-        if (id.isNotEmpty) {
-          await loadGcForEdit(id);
-        }
+      } else if (isEditArg && editId.isNotEmpty) {
+        await loadGcForEdit(
+          editId,
+          prefetchedData: prefetchedEditData,
+          prefetchedAttempted: prefetchedEditAttempted,
+          customerLookupsPreloaded: customerLookupsPreloaded,
+          parentAttachmentsChecked: parentAttachmentsChecked,
+        );
       }
     } catch (e) {
       debugPrint('Error bootstrapping CN Form: $e');
     } finally {
+      _isBootstrapping = false;
       isLoadingBootstrap.value = false;
     }
   }
@@ -354,13 +426,27 @@ class CnFormController extends GetxController
 
               // Only upload local files (i.e. those that are not remote URLs)
               if (path.isNotEmpty && !path.startsWith('http')) {
-                final uniqueId = doc['id']?.toString() ?? DateTime.now().millisecondsSinceEpoch.toString();
+                final uniqueId = IdUtils.generateUuid();
+                final ext = name.split('.').last.toLowerCase();
+                MediaType? mediaType;
+                String mimeType = 'application/octet-stream';
+                if (ext == 'jpg' || ext == 'jpeg') {
+                  mediaType = MediaType('image', 'jpeg');
+                  mimeType = 'image/jpeg';
+                } else if (ext == 'png') {
+                  mediaType = MediaType('image', 'png');
+                  mimeType = 'image/png';
+                } else if (ext == 'pdf') {
+                  mediaType = MediaType('application', 'pdf');
+                  mimeType = 'application/pdf';
+                }
                 final filenameWithPrefix = '${uniqueId}_$name';
                 uploadFiles.add(
                   MultipartFilePath(
                     field: 'files', // Key expected by backend for binary file parts
                     path: path,
                     filename: filenameWithPrefix,
+                    contentType: mediaType,
                   ),
                 );
 
@@ -372,6 +458,7 @@ class CnFormController extends GetxController
                   'uniqueId': uniqueId,
                   'name': name,
                   'size': size,
+                  'type': mimeType,
                 });
               }
             }
@@ -400,7 +487,11 @@ class CnFormController extends GetxController
       final fields = <String, String>{
         'data': jsonEncode(payload),
         if (filesMetaList.isNotEmpty) 'filesMeta': jsonEncode(filesMetaList),
-        if (isEdit) 'filesInfo': jsonEncode(filesInfo),
+        if (isEdit)
+          'filesInfo': jsonEncode({
+            'deleted': filesInfo['deleted'],
+            'retained': buildRetainedFilesList(),
+          }),
       };
 
       // 3. Make multipart request passing fields and binary files
@@ -759,9 +850,9 @@ class CnFormController extends GetxController
           'expiryDate': formattedExpiry,
         };
       }).toList(),
-      bookingJobs: bookingJobsList,
-      serviceNetworkId: serviceNetworkResponse.value?['id']?.toString(),
-      totalDistance: serviceNetworkResponse.value?['totalDistance'] as num?,
+      bookingJobs: (isBooking && !dropByConsignor.value) ? const [] : bookingJobsList,
+      serviceNetworkId: (isBooking && !dropByConsignor.value) ? null : serviceNetworkResponse.value?['id']?.toString(),
+      totalDistance: (isBooking && !dropByConsignor.value) ? null : (serviceNetworkResponse.value?['totalDistance'] as num?),
       submit: submit,
 
       totalWeight: totalWeightInTons,
@@ -800,7 +891,46 @@ class CnFormController extends GetxController
     return null;
   }
 
-  Future<void>  loadGcForEdit(String id) async {
+  Future<void> _fetchParentBookingAttachmentsInto(
+    String bookingId,
+    String gcId,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      final bookingUri = Endpoints.detailsBooking(bookingId);
+      final bookingBody = CNManagementFilter.fetchBookingDetails;
+      final bookingRes = await _apiService.postJson(bookingUri, bookingBody);
+      if (bookingRes is Map && bookingRes['status'] == 'success') {
+        final bookingData = bookingRes['data'];
+        if (bookingData is Map && bookingData['data'] is Map) {
+          final bookingAttachments = bookingData['data']['attachments'];
+          if (bookingAttachments is List && bookingAttachments.isNotEmpty) {
+            // Filter out attachments belonging to OTHER consignment notes (GCs)
+            final filteredAttachments = bookingAttachments.where((att) {
+              if (att is! Map) return false;
+              final attachedGcId = att['goodsConsignmentId']?.toString() ?? '';
+              // Keep if it is a general booking attachment (no GC ID linked yet)
+              // or if it matches this specific GC ID
+              return attachedGcId.isEmpty || attachedGcId == gcId;
+            }).toList();
+
+            data['attachments'] = filteredAttachments;
+            log('Restored filtered attachments from parent booking $bookingId: $filteredAttachments');
+          }
+        }
+      }
+    } catch (e) {
+      log('Error fetching parent booking attachments: $e');
+    }
+  }
+
+  Future<void> loadGcForEdit(
+    String id, {
+    Map<String, dynamic>? prefetchedData,
+    bool prefetchedAttempted = false,
+    bool customerLookupsPreloaded = false,
+    bool parentAttachmentsChecked = false,
+  }) async {
     if (isLoadingEdit.value) return;
     try {
       isLoadingEdit.value = true;
@@ -808,7 +938,7 @@ class CnFormController extends GetxController
       editingGcId.value = id;
       update();
 
-      final data = await _fetchGcDetails(id);
+      final data = prefetchedAttempted ? prefetchedData : await _fetchGcDetails(id);
       if (data == null) {
         SnackbarHelper.showError(
           formType.value == FormType.bookingRequest
@@ -849,41 +979,17 @@ class CnFormController extends GetxController
 
       // === UPDATED FALLBACK BLOCK WITH FILTERING ===
       final isBooking = formType.value == FormType.bookingRequest;
-      if (!isBooking && (data['attachments'] == null || (data['attachments'] as List).isEmpty)) {
+      if (!parentAttachmentsChecked &&
+          !isBooking &&
+          (data['attachments'] == null || (data['attachments'] as List).isEmpty)) {
         final bookingId = data['bookingId']?.toString() ?? '';
         if (bookingId.isNotEmpty) {
-          try {
-            final bookingUri = Endpoints.detailsBooking(bookingId);
-            final bookingBody = CNManagementFilter.fetchBookingDetails;
-            final bookingRes = await _apiService.postJson(bookingUri, bookingBody);
-            if (bookingRes is Map && bookingRes['status'] == 'success') {
-              final bookingData = bookingRes['data'];
-              if (bookingData is Map && bookingData['data'] is Map) {
-                final bookingAttachments = bookingData['data']['attachments'];
-                if (bookingAttachments is List && bookingAttachments.isNotEmpty) {
-
-                  // Filter out attachments belonging to OTHER consignment notes (GCs)
-                  final filteredAttachments = bookingAttachments.where((att) {
-                    if (att is! Map) return false;
-                    final attachedGcId = att['goodsConsignmentId']?.toString() ?? '';
-                    // Keep if it is a general booking attachment (no GC ID linked yet)
-                    // or if it matches this specific GC ID
-                    return attachedGcId.isEmpty || attachedGcId == id;
-                  }).toList();
-
-                  data['attachments'] = filteredAttachments;
-                  log('Restored filtered attachments from parent booking $bookingId: $filteredAttachments');
-                }
-              }
-            }
-          } catch (e) {
-            log('Error fetching parent booking attachments: $e');
-          }
+          await _fetchParentBookingAttachmentsInto(bookingId, id, data);
         }
       }
       // =============================================
 
-      await _restoreBasicInfo(data);
+      await _restoreBasicInfo(data, skipCustomerLookups: customerLookupsPreloaded);
       _restoreBranches(data);
       _restoreShippingParties(data);
       _restoreShipmentMeta(data);
@@ -894,11 +1000,16 @@ class CnFormController extends GetxController
       if (isBooking) {
         final items = <Map<String, dynamic>>[];
         final seenIds = <String>{};
+        final currentBookingNo = (data['bookingNo']?.toString() ?? editingGcNumber.value ?? '').trim();
 
-        void addCnItem(String? id, String? number) {
+        void addCnItem(String? id, String? number, [bool? isGcGenerated]) {
           final idStr = (id ?? '').trim();
           final numStr = (number ?? '').trim();
-          if (numStr.isNotEmpty) {
+          if (numStr.isEmpty) return;
+          if (numStr.toUpperCase().startsWith('BR') || (currentBookingNo.isNotEmpty && numStr == currentBookingNo)) {
+            return;
+          }
+          if (isGcGenerated != null && !isGcGenerated) return;
             final key = idStr.isNotEmpty ? idStr : numStr;
             if (!seenIds.contains(key)) {
               seenIds.add(key);
@@ -907,40 +1018,45 @@ class CnFormController extends GetxController
                 'number': numStr,
                 'type': 'CN',
               });
-            }
           }
         }
 
         final gcs = data['gcs'];
         if (gcs is List) {
           for (final gc in gcs.whereType<Map>()) {
-            addCnItem(gc['id']?.toString(), gc['gcNumber']?.toString() ?? gc['number']?.toString());
+            final isGen = gc['isGCGenerated'] == true || (gc['gcNumber'] != null && gc['gcNumber'].toString().trim().isNotEmpty);
+            addCnItem(gc['id']?.toString(), gc['gcNumber']?.toString() ?? gc['number']?.toString(), isGen);
           }
         } else if (gcs is Map) {
-          addCnItem(gcs['id']?.toString(), gcs['gcNumber']?.toString() ?? gcs['number']?.toString());
+          final isGen = gcs['isGCGenerated'] == true || (gcs['gcNumber'] != null && gcs['gcNumber'].toString().trim().isNotEmpty);
+          addCnItem(gcs['id']?.toString(), gcs['gcNumber']?.toString() ?? gcs['number']?.toString(), isGen);
         }
 
         final goodsConsignments = data['goodsConsignments'];
         if (goodsConsignments is List) {
           for (final gc in goodsConsignments.whereType<Map>()) {
-            addCnItem(gc['id']?.toString(), gc['gcNumber']?.toString() ?? gc['number']?.toString());
+            final isGen = gc['isGCGenerated'] == true || (gc['gcNumber'] != null && gc['gcNumber'].toString().trim().isNotEmpty);
+            addCnItem(gc['id']?.toString(), gc['gcNumber']?.toString() ?? gc['number']?.toString(), isGen);
           }
         }
 
         final goodsConsignment = data['goodsConsignment'];
         if (goodsConsignment is Map) {
-          addCnItem(goodsConsignment['id']?.toString(), goodsConsignment['gcNumber']?.toString() ?? goodsConsignment['number']?.toString());
+          final isGen = goodsConsignment['isGCGenerated'] == true || (goodsConsignment['gcNumber'] != null && goodsConsignment['gcNumber'].toString().trim().isNotEmpty);
+          addCnItem(goodsConsignment['id']?.toString(), goodsConsignment['gcNumber']?.toString() ?? goodsConsignment['number']?.toString(), isGen);
         }
 
         final gc = data['gc'];
         if (gc is Map) {
-          addCnItem(gc['id']?.toString(), gc['gcNumber']?.toString() ?? gc['number']?.toString());
+          final isGen = gc['isGCGenerated'] == true || (gc['gcNumber'] != null && gc['gcNumber'].toString().trim().isNotEmpty);
+          addCnItem(gc['id']?.toString(), gc['gcNumber']?.toString() ?? gc['number']?.toString(), isGen);
         }
 
+        final isRootGcGenerated = data['isGCGenerated'] == true;
         final rootGcNumber = data['gcNumber']?.toString() ?? data['gc_number']?.toString() ?? data['goodsConsignmentNumber']?.toString();
         final rootGcId = data['gcId']?.toString() ?? data['goodsConsignmentId']?.toString() ?? data['gc_id']?.toString();
-        if ((rootGcNumber != null && rootGcNumber.trim().isNotEmpty) || (rootGcId != null && rootGcId.trim().isNotEmpty)) {
-          addCnItem(rootGcId, rootGcNumber ?? rootGcId);
+        if (isRootGcGenerated && rootGcNumber != null && rootGcNumber.trim().isNotEmpty) {
+          addCnItem(rootGcId, rootGcNumber);
         }
 
         final shipmentDetails = data['shipmentDetails'];
@@ -949,7 +1065,7 @@ class CnFormController extends GetxController
             final sdGcId = sd['gcId']?.toString();
             final sdGcNumber = sd['gcNumber']?.toString() ?? (sd['gc'] is Map ? sd['gc']['gcNumber']?.toString() : null);
             if (sdGcNumber != null && sdGcNumber.isNotEmpty) {
-              addCnItem(sdGcId, sdGcNumber);
+              addCnItem(sdGcId, sdGcNumber, true);
             }
           }
         }
@@ -1047,6 +1163,7 @@ class CnFormController extends GetxController
       // ----------------------------------------------------------------------------
 
       fetchPrePrintedStatus(force: true);
+      checkAndFetchServiceNetwork();
       update();
     } catch (e) {
       log('loadGcForEdit error: $e');
@@ -1130,7 +1247,10 @@ class CnFormController extends GetxController
   }
 
   // Restores CN type, customer, and contract; triggers dependent lookups.
-  Future<void> _restoreBasicInfo(Map<String, dynamic> data) async {
+  Future<void> _restoreBasicInfo(
+    Map<String, dynamic> data, {
+    bool skipCustomerLookups = false,
+  }) async {
     String cnTypeId = data['gcTypeId']?.toString() ?? '';
 
     // Fallback: Resolve CN Type ID from 'gcType' if 'gcTypeId' is empty
@@ -1176,12 +1296,15 @@ class CnFormController extends GetxController
       customer.value = name.isEmpty ? null : name;
       customerCode.value = custCode ?? found?.code;
       isCustomerPrePrinted.value = false;
-      await Future.wait([
-        fetchContracts(customerId: customerId),
-        fetchConsignors(customerId: customerId),
-        fetchBookingList(customerId: customerId),
-        fetchBillingParties(customerId: customerId),
-      ]);
+      if (!skipCustomerLookups) {
+        await Future.wait([
+          fetchContracts(customerId: customerId),
+          fetchConsignors(customerId: customerId),
+          if (formType.value != FormType.bookingRequest)
+            fetchBookingList(customerId: customerId),
+          fetchBillingParties(customerId: customerId),
+        ]);
+      }
     }
 
     final contractId = data['customerContractId']?.toString() ?? '';
@@ -1319,10 +1442,21 @@ class CnFormController extends GetxController
     rddDate.value = cnDateOnly(parseServerDateTime(data['rdd']));
     eddDate.value = cnDateOnly(parseServerDateTime(data['edd']));
 
-    final needPickup = data['needPickup'];
-    if (needPickup is bool) dropByConsignor.value = !needPickup;
+    if (data.containsKey('dropByConsignor') && data['dropByConsignor'] != null) {
+      final val = data['dropByConsignor'];
+      dropByConsignor.value = val == true || val == 'true' || val == 1;
+    } else {
+      final needPickup = data['needPickup'];
+      if (needPickup is bool) {
+        dropByConsignor.value = !needPickup;
+      } else if (needPickup != null) {
+        dropByConsignor.value = needPickup != true && needPickup != 'true' && needPickup != 1;
+      }
+    }
     final pickupByConsignee = data['pickupByConsignee'];
-    if (pickupByConsignee is bool) consigneePickup.value = pickupByConsignee;
+    if (pickupByConsignee != null) {
+      consigneePickup.value = pickupByConsignee == true || pickupByConsignee == 'true' || pickupByConsignee == 1;
+    }
 
     final loadWeight = data['loadWeight'];
     if (loadWeight != null) loadWeightController.text = loadWeight.toString();
@@ -1821,17 +1955,37 @@ class CnFormController extends GetxController
       final jobType = j['jobType']?.toString() ?? '';
       final isTransport = jobType == 'TRANSPORT';
 
+      final isFtl = isFtlSelected || subServiceName.toUpperCase().contains('FTL');
       final jobNameMap = j['jobName'] as Map?;
-      final isPickup = isTransport && jobNameMap != null && jobNameMap['pickup'] == true;
-      final isLinehaul = isTransport && jobNameMap != null && jobNameMap['linehaul'] == true;
-      final isDelivery = isTransport && jobNameMap != null && jobNameMap['delivery'] == true;
+      final jNameStr = (jobNameMap?['nameCode'] ?? j['jobName']?.toString() ?? '').toLowerCase().trim();
+      final legStr = (j['legBehavior']?.toString() ?? '').toLowerCase().trim();
+      final isCombinedPickupDelivery =
+          (jobNameMap != null && jobNameMap['pickup'] == true && jobNameMap['delivery'] == true) ||
+          (legStr.contains('pickup') && legStr.contains('delivery')) ||
+          (jNameStr.contains('pickup') && jNameStr.contains('delivery'));
+
+      final isPickup = isTransport && !isCombinedPickupDelivery && (
+        (jobNameMap != null && jobNameMap['pickup'] == true) ||
+        legStr == 'pickup' ||
+        jNameStr.startsWith('pickup')
+      );
+      final isLinehaul = isTransport && (
+        (jobNameMap != null && jobNameMap['linehaul'] == true) ||
+        legStr == 'linehaul' ||
+        jNameStr.startsWith('linehaul')
+      );
+      final isDelivery = isTransport && !isCombinedPickupDelivery && (
+        (jobNameMap != null && jobNameMap['delivery'] == true) ||
+        legStr == 'delivery' ||
+        jNameStr.startsWith('delivery')
+      );
 
       if (isTransport) {
         if (isPickup) {
-          final origJob = originalBookingJobs.firstWhereOrNull((orig) {
-            final origSeq = orig['sequence'] as num? ?? 0;
-            return origSeq == currentSeq;
-          });
+          if (!isFtl && dropByConsignor.value) {
+            continue;
+          }
+          final origJob = originalBookingJobs.firstWhereOrNull((orig) => isPickupJob(orig));
 
           final tasks = mapBookingTasks(j['TaskMaster'] as List?, origJob);
 
@@ -1913,10 +2067,10 @@ class CnFormController extends GetxController
             currentSeq++;
           }
         } else if (isDelivery) {
-          final origJob = originalBookingJobs.firstWhereOrNull((orig) {
-            final origSeq = orig['sequence'] as num? ?? 0;
-            return origSeq == currentSeq;
-          });
+          if (!isFtl && consigneePickup.value) {
+            continue;
+          }
+          final origJob = originalBookingJobs.firstWhereOrNull((orig) => isDeliveryJob(orig));
 
           final tasks = mapBookingTasks(j['TaskMaster'] as List?, origJob);
 
@@ -1994,6 +2148,63 @@ class CnFormController extends GetxController
               : dateTimeUtcIso(eddDate.value ?? pickupDate.value),
         });
         currentSeq++;
+      }
+    }
+
+    // If no transport jobs were created from the service network (e.g. direct "Pickup and Delivery" / FTL),
+    // or if the service network returned no jobs, generate them from additionalServices
+    final hasTransportJob = list.any((item) => item['jobType'] == 'TRANSPORT');
+    if (!hasTransportJob) {
+      for (final entry in additionalServices) {
+        for (final j in entry.jobs) {
+          final origJob = originalBookingJobs.firstWhereOrNull((orig) {
+            final origSeq = orig['sequence'] as num? ?? 0;
+            return origSeq == currentSeq;
+          });
+
+          final tasks = mapBookingTasks(
+            j['TaskMaster'] as List? ?? j['bookingTask'] as List?,
+            origJob,
+          );
+          final jobNameStr = j['jobName'] is Map
+              ? (j['jobName']['nameCode'] ?? j['jobName']['name'] ?? '')
+              : (j['jobName']?.toString() ?? j['label']?.toString() ?? 'Pickup And Delivery');
+
+          list.add({
+            if (origJob != null) ...origJob,
+            "id": origJob?['id'] ?? currentSeq,
+            "jobId": origJob?['jobId'] ?? j['id']?.toString() ?? j['jobMasterId']?.toString() ?? '',
+            "serviceName": serviceName.isNotEmpty ? serviceName : (j['serviceName'] ?? (service.value ?? entry.serviceName)),
+            "subServiceName": subServiceName.isNotEmpty ? subServiceName : (j['subServiceName'] ?? entry.subServiceName),
+            "from": consignorName,
+            "to": consigneeName,
+            "mode": "Road",
+            "distance": totalDistance,
+            "transitTime": 0,
+            "descriptions": j['descriptions'] ?? jobNameStr,
+            "jobName": jobNameStr,
+            "legBehavior": (j['legBehavior']?.toString().isNotEmpty == true)
+                ? j['legBehavior'].toString()
+                : "Pickup and Delivery",
+            "jobType": (j['jobType']?.toString().isNotEmpty == true) ? j['jobType'].toString() : "TRANSPORT",
+            "jobLocation": j['jobLocation'] ?? 'Pickup',
+            "sequence": currentSeq,
+            "mandatory": j['mandatory'] ?? true,
+            "bookingTask": tasks,
+            "status": origJob?['status'] ?? (currentSeq == 1 ? "Due" : "Not_Due"),
+            "totalPackages": totalPkgs,
+            "totalWeight": totalWt,
+            "totalVolume": totalVol,
+            "totalDistance": totalDistance,
+            "startDate": origJob?['startDate'] != null
+                ? dateTimeUtcIso(parseServerDateTime(origJob!['startDate']) ?? pickupDate.value)
+                : dateTimeUtcIso(pickupDate.value),
+            "endDate": origJob?['endDate'] != null
+                ? dateTimeUtcIso(parseServerDateTime(origJob!['endDate']) ?? (eddDate.value ?? pickupDate.value))
+                : dateTimeUtcIso(eddDate.value ?? pickupDate.value),
+          });
+          currentSeq++;
+        }
       }
     }
 

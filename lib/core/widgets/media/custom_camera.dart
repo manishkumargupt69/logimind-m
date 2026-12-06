@@ -98,15 +98,32 @@ class _CustomCameraPageState extends State<CustomCameraPage> {
             if (!(_controller?.value.isInitialized ?? false)) {
               return   Center(child: Text('Camera not available', style: TextStyle(color: AppColors.white)));
             }
+            final rawRatio = _controller!.value.aspectRatio;
+            final sensorRatio = rawRatio > 0 ? rawRatio : (4 / 3);
+            final isLandscape =
+                MediaQuery.of(context).orientation == Orientation.landscape;
+            final previewAspectRatio =
+                isLandscape ? sensorRatio : (1 / sensorRatio);
+
             return Stack(
               children: [
                 Positioned.fill(
-                  child: GestureDetector(
-                    onDoubleTap: _switchCamera,
-                    child: CameraPreview(_controller!),
+                  child: Center(
+                    child: AspectRatio(
+                      aspectRatio: previewAspectRatio,
+                      child: GestureDetector(
+                        onDoubleTap: _switchCamera,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            CameraPreview(_controller!),
+                            _GridOverlay(),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                Positioned.fill(child: _GridOverlay()),
                 Positioned(
                   top: 12,
                   left: 12,

@@ -28,15 +28,15 @@ class OrmScreen extends GetView<OrmController> {
 
       return CommonModulePage(
         backgroundColor: Get.isDarkMode ? AppColors.black : AppColors.white,
-        title: 'On-Road Maintenance',
-        subtitle: 'Total $count records',
+        title: 'label.onRoadMaintenance'.tr,
+        subtitle: 'orm.totalRecords'.trParams({'count': '$count'}),
         showSearch: true,
         isSearchActive: controller.searchQuery.value.isNotEmpty,
         onSearchClosed: () {
           controller.searchQuery.value = '';
         },
         searchBar: CommonSearchBar(
-          hintText: 'Search by ORM No. or Vehicle No...',
+          hintText: 'orm.searchHint'.tr,
           initialValue: controller.searchQuery.value,
           onSearch: (val) {
             controller.searchQuery.value = val;
@@ -52,7 +52,7 @@ class OrmScreen extends GetView<OrmController> {
           onPressed: () => Get.toNamed(AppRoutes.ormForm),
           backgroundColor: colorScheme.primary,
           elevation: 4,
-          tooltip: 'Add ORM',
+          tooltip: 'orm.addOrm'.tr,
           child: const Icon(Icons.add, color: Colors.white, size: 24),
         ),
         body: CommonPagedListView<OrmRecord>(
@@ -60,21 +60,21 @@ class OrmScreen extends GetView<OrmController> {
           items: controller.filteredOrmList,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
           emptyIcon: Icons.build_circle_outlined,
-          emptyTitle: 'No ORM records found',
+          emptyTitle: 'orm.noRecordsFound'.tr,
           emptySubtitle: controller.errorMessage.value.isEmpty
-              ? 'Try searching another keyword or click refresh.'
+              ? 'orm.trySearchingOrRefresh'.tr
               : controller.errorMessage.value,
           emptyAction: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               FilledButton(
                 onPressed: controller.refreshList,
-                child: const Text('Refresh'),
+                child: Text('common.refresh'.tr),
               ),
               const SizedBox(width: 12),
               OutlinedButton(
                 onPressed: controller.resetFilters,
-                child: const Text('Clear Filters'),
+                child: Text('orm.clearFilters'.tr),
               ),
             ],
           ),
@@ -91,22 +91,22 @@ class OrmScreen extends GetView<OrmController> {
     final result = await CommonFilterSortSheet.show(
       context,
       initialTab: initialTab,
-      columns: const [
+      columns: [
         FilterColumn(
-          label: 'ORM Number',
+          label: 'label.ormNumber'.tr,
           field: 'ormNumber',
           type: ColumnDataType.text,
         ),
         FilterColumn(
-          label: 'ORM Date',
+          label: 'label.ORMDate'.tr,
           field: 'ormDate',
           type: ColumnDataType.date,
         ),
         FilterColumn(
-          label: 'Status',
+          label: 'label.status'.tr,
           field: 'status.codeValue',
           type: ColumnDataType.dropdown,
-          options: [
+          options: const [
             'Draft',
             'Pending',
             'Approved',
@@ -117,12 +117,12 @@ class OrmScreen extends GetView<OrmController> {
         ),
       ],
       initialFilters: controller.activeFilters,
-      sortOptions: const [
-        SortOption(label: 'Created Date', value: 'createdAt'),
-        SortOption(label: 'ORM Date', value: 'ormDate'),
-        SortOption(label: 'ORM Number', value: 'ormNumber'),
-        SortOption(label: 'Approx Amount', value: 'approxAmount'),
-        SortOption(label: 'Approved Amount', value: 'approvedAmount'),
+      sortOptions: [
+        SortOption(label: 'label.createdAt'.tr, value: 'createdAt'),
+        SortOption(label: 'label.ORMDate'.tr, value: 'ormDate'),
+        SortOption(label: 'label.ormNumber'.tr, value: 'ormNumber'),
+        SortOption(label: 'placeholder.approxAmount'.tr, value: 'approxAmount'),
+        SortOption(label: 'label.approvedAmount'.tr, value: 'approvedAmount'),
       ],
       initialSortBy: controller.sortBy.value,
       initialSortOrder: controller.sortOrder.value,
@@ -210,7 +210,7 @@ class _OrmCard extends StatelessWidget {
                       ),
                     const SizedBox(width: 4),
                     Text(
-                      'Complete',
+                      'buttons.complete'.tr,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -231,7 +231,7 @@ class _OrmCard extends StatelessWidget {
             shape: BoxShape.circle,
             size: 26,
             iconSize: 14,
-            tooltip: 'Chat / Remarks',
+            tooltip: 'orm.chatRemarks'.tr,
             onTap: () => Get.to(
               () => OrmRemarkChatScreen(
                 ormId: record.id,
@@ -272,58 +272,58 @@ class _OrmCard extends StatelessWidget {
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'view',
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.visibility_outlined,
+                    const Icon(Icons.visibility_outlined,
                         size: 16, color: Color(0xFF1D4ED8)),
-                    SizedBox(width: 8),
-                    Text('View Details',
-                        style: TextStyle(
+                    const SizedBox(width: 8),
+                    Text('buttons.viewDetails'.tr,
+                        style: const TextStyle(
                             fontSize: 12.5, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
               if (isDraft)
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'edit',
                   height: 38,
                   child: Row(
                     children: [
-                      Icon(Icons.edit_outlined,
+                      const Icon(Icons.edit_outlined,
                           size: 16, color: Color(0xFF5B30A6)),
-                      SizedBox(width: 8),
-                      Text('Edit Details',
-                          style: TextStyle(
+                      const SizedBox(width: 8),
+                      Text('orm.editDetails'.tr,
+                          style: const TextStyle(
                               fontSize: 12.5, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'history',
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.history, size: 16, color: Color(0xFFD97706)),
-                    SizedBox(width: 8),
-                    Text('Approval History',
-                        style: TextStyle(
+                    const Icon(Icons.history, size: 16, color: Color(0xFFD97706)),
+                    const SizedBox(width: 8),
+                    Text('orm.approvalHistory'.tr,
+                        style: const TextStyle(
                             fontSize: 12.5, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'chat',
                 height: 38,
                 child: Row(
                   children: [
-                    Icon(Icons.forum_outlined,
+                    const Icon(Icons.forum_outlined,
                         size: 16, color: Color(0xFFF59E0B)),
-                    SizedBox(width: 8),
-                    Text('Chat / Remarks',
-                        style: TextStyle(
+                    const SizedBox(width: 8),
+                    Text('orm.chatRemarks'.tr,
+                        style: const TextStyle(
                             fontSize: 12.5, fontWeight: FontWeight.w600)),
                   ],
                 ),
@@ -396,7 +396,7 @@ class _OrmCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               CommonCardMetaText(
-                label: 'TYPE',
+                label: 'label.type'.tr.toUpperCase(),
                 value: ormType.isNotEmpty ? ormType : '—',
               ),
             ],
@@ -411,9 +411,9 @@ class _OrmCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'SUPERVISOR',
-                      style: TextStyle(
+                    Text(
+                      'label.supervisor'.tr.toUpperCase(),
+                      style: const TextStyle(
                         fontSize: 8.5,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF94A3B8),
@@ -438,9 +438,9 @@ class _OrmCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text(
-                    'REQ. AMOUNT',
-                    style: TextStyle(
+                  Text(
+                    'label.requestedAmount'.tr.toUpperCase(),
+                    style: const TextStyle(
                       fontSize: 8.5,
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF94A3B8),
@@ -483,8 +483,8 @@ void showOrmDetailSheet(BuildContext context, OrmRecord record) {
   Get.to(
     () => OrmDetailsScreen(
       ormRecord: record,
-      appBarTitle: 'ORM Details',
-      category: 'ON-ROAD MAINTENANCE',
+      appBarTitle: 'group.ormDetails'.tr,
+      category: 'label.onRoadMaintenance'.tr.toUpperCase(),
     ),
   );
 }
@@ -494,14 +494,14 @@ void _showApprovalHistoryDialog(BuildContext context, List<dynamic> approvals) {
 
   showCommonFormDialog(
     context: context,
-    title: 'Approval History',
+    title: 'orm.approvalHistory'.tr,
     barrierDismissible: true,
     badgeText: approvals.isNotEmpty
-        ? '${approvals.length} ${approvals.length == 1 ? 'Level' : 'Levels'}'
+        ? '${approvals.length} ${'label.levelName'.tr}'
         : null,
     showFooter: true,
     showCloseButton: true,
-    closeButtonText: 'Close',
+    closeButtonText: 'buttons.close'.tr,
     showSaveButton: false,
     showSaveAndCloseButton: false,
     content: approvals.isEmpty
@@ -514,7 +514,7 @@ void _showApprovalHistoryDialog(BuildContext context, List<dynamic> approvals) {
                   Icon(Icons.info_outline, size: 48, color: Colors.grey[400]),
                   const SizedBox(height: 12),
                   Text(
-                    'No approval history found.',
+                    'orm.noApprovalHistory'.tr,
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(color: Colors.grey[600]),
                   ),
@@ -614,7 +614,7 @@ Widget _buildApprovalCard(ThemeData theme, Map<String, dynamic> app) {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
-                'Level $level',
+                '${'label.levelName'.tr} $level',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: theme.primaryColor,
@@ -645,13 +645,13 @@ Widget _buildApprovalCard(ThemeData theme, Map<String, dynamic> app) {
         Row(
           children: [
             _buildApprovalField(
-              'Request Amount',
+              'label.requestedAmount'.tr,
               '₹${currencyFmt.format(amount)}',
               fontWeight: FontWeight.bold,
               fontSize: 13,
             ),
             _buildApprovalField(
-              'Approved Amount',
+              'label.approvedAmount'.tr,
               '₹${currencyFmt.format(approvedAmount)}',
               fontWeight: FontWeight.bold,
               fontSize: 13,
@@ -664,9 +664,9 @@ Widget _buildApprovalCard(ThemeData theme, Map<String, dynamic> app) {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildApprovalField('Initiated By Role', initiatedByRole),
+            _buildApprovalField('orm.initiatedByRole'.tr, initiatedByRole),
             _buildApprovalField(
-              'Created At',
+              'label.createdAt'.tr,
               createdAt,
               fontWeight: FontWeight.normal,
               fontSize: 11,
@@ -684,11 +684,11 @@ Widget _buildApprovalCard(ThemeData theme, Map<String, dynamic> app) {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildApprovalField(
-                isRejected ? 'Rejected By' : 'Approved By',
+                isRejected ? 'label.rejectedBy'.tr : 'label.approvedBy'.tr,
                 actionedBy,
               ),
               _buildApprovalField(
-                isRejected ? 'Rejected At' : 'Approved At',
+                isRejected ? 'orm.rejectedAt'.tr : 'orm.approvedAt'.tr,
                 actionedAt,
                 fontWeight: FontWeight.normal,
                 fontSize: 11,
@@ -712,9 +712,9 @@ Widget _buildApprovalCard(ThemeData theme, Map<String, dynamic> app) {
               text: TextSpan(
                 style: TextStyle(fontSize: 11, color: Colors.grey[800]),
                 children: [
-                  const TextSpan(
-                    text: 'Remarks: ',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  TextSpan(
+                    text: '${'label.remarks'.tr}: ',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   TextSpan(
                     text: '"$remarks"',

@@ -1,3 +1,5 @@
+import 'package:transportation/core/utils/snackbar_helper.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:transportation/core/constants/app_colors.dart';
@@ -20,7 +22,7 @@ class BidResponseScreen extends StatefulWidget {
 }
 
 class _BidResponseScreenState extends State<BidResponseScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final TripPlanningRecord _trip;
   final TripPlanningController _controller = Get.find<TripPlanningController>();
   bool _isLoading = true;
@@ -131,6 +133,17 @@ class _BidResponseScreenState extends State<BidResponseScreen>
 
   void _selectSupplier(String type, String detailKey, String bidSupplierId) {
     if (bidSupplierId.isEmpty) return;
+    if (type == 'VEHICLE') {
+      if (_summary?.vehicle?.isConfirmed == true) return;
+    } else if (type == 'HANDLER') {
+      final detail = _summary?.handler?.details
+          .firstWhereOrNull((d) => (d.detailId ?? '') == detailKey);
+      if (detail?.isConfirmed == true) return;
+    } else if (type == 'EQUIPMENT') {
+      final detail = _summary?.equipment?.details
+          .firstWhereOrNull((d) => (d.detailId ?? '') == detailKey);
+      if (detail?.isConfirmed == true) return;
+    }
     setState(() {
       if (type == 'VEHICLE') {
         if (_selectedVehicleSupplierId == bidSupplierId) {
@@ -167,6 +180,55 @@ class _BidResponseScreenState extends State<BidResponseScreen>
 
     if (_selectedVehicleSupplierId != null &&
         _selectedVehicleSupplierId!.isNotEmpty) {
+      payload['vehicle'] = {
+        'bidSupplierId': _selectedVehicleSupplierId,
+      };
+    }
+
+    if (_selectedHandlerSuppliers.isNotEmpty) {
+      final Map<String, List<String>> grouped = {};
+      _selectedHandlerSuppliers.forEach((detailId, bidSupplierId) {
+        if (bidSupplierId.isNotEmpty && detailId.isNotEmpty) {
+          grouped.putIfAbsent(bidSupplierId, () => []).add(detailId);
+        }
+      });
+      if (grouped.isNotEmpty) {
+        payload['handler'] = grouped.entries
+            .map((e) => {
+                  'bidSupplierId': e.key,
+                  'detailIds': e.value,
+                })
+            .toList();
+      }
+    }
+
+    if (_selectedEquipmentSuppliers.isNotEmpty) {
+      final Map<String, List<String>> grouped = {};
+      _selectedEquipmentSuppliers.forEach((detailId, bidSupplierId) {
+        if (bidSupplierId.isNotEmpty && detailId.isNotEmpty) {
+          grouped.putIfAbsent(bidSupplierId, () => []).add(detailId);
+        }
+      });
+      if (grouped.isNotEmpty) {
+        payload['equipment'] = grouped.entries
+            .map((e) => {
+                  'bidSupplierId': e.key,
+                  'detailIds': e.value,
+                })
+            .toList();
+      }
+    }
+
+    return payload;
+  }
+
+  /*
+    final payload = <String, dynamic>{
+      'tripId': _trip.id,
+    };
+
+    if (_selectedVehicleSupplierId != null &&
+        _selectedVehicleSupplierId!.isNotEmpty) {
       payload['vehicleBidSupplierId'] = _selectedVehicleSupplierId;
     }
 
@@ -191,13 +253,11 @@ class _BidResponseScreenState extends State<BidResponseScreen>
     return payload;
   }
 
-  Future<void> _onConfirmSelection() async {
+  */ Future<void> _onConfirmSelection() async {
     if (!_hasAnySelection) {
-      Get.snackbar(
-        'Validation',
+      SnackbarHelper.showWarning(
         'Please select at least one vendor before confirming.',
-        backgroundColor: Colors.amber.shade800,
-        colorText: Colors.white,
+        title: 'Validation',
       );
       return;
     }
@@ -214,21 +274,38 @@ class _BidResponseScreenState extends State<BidResponseScreen>
     setState(() => _isConfirming = false);
 
     if (result.success) {
-      Get.snackbar(
-        'Success',
+      SnackbarHelper.showSuccess(
         result.message,
-        backgroundColor: Colors.green.shade600,
-        colorText: Colors.white,
+        title: 'Success',
       );
-      Get.back();
+      await _loadSummary();
     } else {
-      Get.snackbar(
-        'Error',
+      SnackbarHelper.showError(
         result.message,
-        backgroundColor: Colors.redAccent,
-        colorText: Colors.white,
+        title: 'Error',
       );
     }
+  }
+
+  void _updateTabs(List<_TabConfig> newTabs) {
+    if (newTabs.isEmpty) {
+      _tabController?.dispose();
+      _tabController = null;
+      _tabs = [];
+      return;
+    }
+
+    final oldIndex = _tabController?.index ?? 0;
+    if (_tabController == null || _tabController!.length != newTabs.length) {
+      _tabController?.dispose();
+      final initialIndex = oldIndex.clamp(0, newTabs.length - 1);
+      _tabController = TabController(
+        length: newTabs.length,
+        initialIndex: initialIndex,
+        vsync: this,
+      );
+    }
+    _tabs = newTabs;
   }
 
   Future<void> _loadSummary() async {
@@ -282,22 +359,15 @@ class _BidResponseScreenState extends State<BidResponseScreen>
           ));
         }
 
-        _tabController?.dispose();
-        if (tabs.isNotEmpty) {
-          _tabController = TabController(length: tabs.length, vsync: this);
-        }
-
+        _updateTabs(tabs);
         _initSelections(summary);
 
         setState(() {
           _summary = summary;
-          _tabs = tabs;
-          _isLoading = false;
         });
       } else {
         setState(() {
           _errorMessage = result.message ?? 'No bids found for this trip.';
-          _isLoading = false;
         });
       }
     } catch (e, stack) {
@@ -330,19 +400,19 @@ class _BidResponseScreenState extends State<BidResponseScreen>
             section: localSummary.equipment!,
           ));
         }
-        _tabController?.dispose();
-        if (tabs.isNotEmpty) {
-          _tabController = TabController(length: tabs.length, vsync: this);
-        }
+        _updateTabs(tabs);
         _initSelections(localSummary);
         setState(() {
           _summary = localSummary;
-          _tabs = tabs;
-          _isLoading = false;
         });
       } else {
         setState(() {
           _errorMessage = 'Error loading bid summary: $e';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
           _isLoading = false;
         });
       }
@@ -487,7 +557,7 @@ class _BidResponseScreenState extends State<BidResponseScreen>
 
             // Pinned Footer Actions
             BidFooterActions(
-              canConfirm: _hasAnySelection && !_isConfirming,
+              canConfirm: _hasUnconfirmedSelection && !_isConfirming,
               isConfirming: _isConfirming,
               onConfirm: _onConfirmSelection,
               onCancel: () => Get.back(),
@@ -614,7 +684,10 @@ class _BidResponseScreenState extends State<BidResponseScreen>
                         label = '${t.title} (${t.section.details.length})';
                       }
                       return Tab(
-                        icon: Icon(t.icon, size: 18),
+                        icon: Icon(
+                          t.section.isConfirmed ? Icons.lock_outline : t.icon,
+                          size: 18,
+                        ),
                         text: label,
                       );
                     },
@@ -643,28 +716,39 @@ class _BidResponseScreenState extends State<BidResponseScreen>
               : TabBarView(
                   controller: _tabController,
                   children: _tabs.map((tab) {
-                    final canSelect =
+                    final deadlinePassed =
                         isBidDeadlinePassed(tab.section.lastResponseDate);
                     return ListView(
                       padding: const EdgeInsets.all(14),
                       children: [
+                        // Confirmed banner matching web
+                        _buildConfirmedBanner(tab.section),
+
                         // Section Overview (Bid Number, Ownership, Deadline, Detail Rows)
                         BidSectionOverviewCard(
                           section: tab.section,
-                          canSelect: canSelect,
+                          canSelect: deadlinePassed && !tab.section.isConfirmed,
                         ),
                         const SizedBox(height: 14),
 
                         // Detail Rows & Vendor Responses
                         ...tab.section.details.map(
-                          (detail) => BidDetailCard(
-                            type: tab.section.type,
-                            detail: detail,
-                            canSelect: canSelect,
-                            isSupplierSelected: _isSupplierSelected,
-                            onSelectSupplier: _selectSupplier,
-                            onLockedTap: _onLockedTap,
-                          ),
+                          (detail) {
+                            final rowConfirmed = tab.section.type == 'VEHICLE'
+                                ? tab.section.isConfirmed
+                                : detail.isConfirmed;
+                            final canSelectRow = deadlinePassed && !rowConfirmed;
+
+                            return BidDetailCard(
+                              type: tab.section.type,
+                              detail: detail,
+                              canSelect: canSelectRow,
+                              isRowConfirmed: rowConfirmed,
+                              isSupplierSelected: _isSupplierSelected,
+                              onSelectSupplier: _selectSupplier,
+                              onLockedTap: () => _onLockedTap(rowConfirmed),
+                            );
+                          },
                         ),
                       ],
                     );
@@ -675,14 +759,90 @@ class _BidResponseScreenState extends State<BidResponseScreen>
     );
   }
 
-  void _onLockedTap() {
-    Get.snackbar(
-      'Selection Locked',
-      'Vendor selection is disabled until the response deadline passes.',
-      backgroundColor: Colors.amber.shade800,
-      colorText: Colors.white,
-      snackPosition: SnackPosition.BOTTOM,
-      duration: const Duration(seconds: 2),
+  void _onLockedTap([bool isConfirmed = false]) {
+    SnackbarHelper.showWarning(
+      isConfirmed
+          ? 'This item already has a confirmed vendor and is locked.'
+          : 'Vendor selection is disabled until the response deadline passes.',
+      title: isConfirmed ? 'Selection Locked' : 'Selection Closed',
+    );
+  }
+
+  bool get _hasUnconfirmedSelection {
+    if (_selectedVehicleSupplierId != null &&
+        _selectedVehicleSupplierId!.isNotEmpty &&
+        !(_summary?.vehicle?.isConfirmed == true)) {
+      return true;
+    }
+    for (final entry in _selectedHandlerSuppliers.entries) {
+      final detail = _summary?.handler?.details
+          .firstWhereOrNull((d) => (d.detailId ?? '') == entry.key);
+      if (detail != null && !detail.isConfirmed) {
+        return true;
+      }
+    }
+    for (final entry in _selectedEquipmentSuppliers.entries) {
+      final detail = _summary?.equipment?.details
+          .firstWhereOrNull((d) => (d.detailId ?? '') == entry.key);
+      if (detail != null && !detail.isConfirmed) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Widget _buildConfirmedBanner(BidSummaryBidSection section) {
+    final isVehicle = section.type == 'VEHICLE';
+    final isConfirmed = section.isConfirmed;
+
+    if (!isConfirmed) return const SizedBox.shrink();
+
+    final selectedVendorName = section.selectedVendorName ??
+        (section.details.isNotEmpty ? section.details.first.selectedVendorName : null);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF9C3),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFFDE047)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2, right: 8),
+            child: Icon(Icons.lock_rounded, size: 16, color: Color(0xFF854D0E)),
+          ),
+          Expanded(
+            child: RichText(
+              text: TextSpan(
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF854D0E),
+                  height: 1.35,
+                ),
+                children: [
+                  TextSpan(
+                    text: isVehicle
+                        ? 'Vendor already confirmed for this vehicle bid - selection is locked.'
+                        : 'Some rows already have a confirmed vendor and are locked. Remaining unconfirmed rows can still be updated.',
+                  ),
+                  if (isVehicle && selectedVendorName != null && selectedVendorName.isNotEmpty) ...[
+                    const TextSpan(text: ' Selected: '),
+                    TextSpan(
+                      text: selectedVendorName,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

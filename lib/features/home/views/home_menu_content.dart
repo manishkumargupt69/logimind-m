@@ -219,6 +219,7 @@ class HomeMenuContent extends StatelessWidget {
       HomeScreenController homeController,
       ) {
     return Obx(() {
+      final _ = controller.localizedNames.length;
       if (controller.isLoading.value && controller.menuItems.isEmpty) {
         return HomeSimmerWidget();
       }
@@ -237,7 +238,7 @@ class HomeMenuContent extends StatelessWidget {
       for (var item in visibleItems) {
         if (item.children == null || item.children!.isEmpty) {
           // Render standalone item individually under its own name
-          final title = item.componentName ?? '';
+          final title = controller.getDisplayName(item);
           groupWidgets.add(_buildStandaloneGrid(context, [item], controller, title));
           // Add a line divider between category sections
           groupWidgets.add(
@@ -294,7 +295,7 @@ class HomeMenuContent extends StatelessWidget {
                         ),
                         const SizedBox(width: 10),
                         Text(
-                          categoryName,
+                          controller.getDisplayName(item),
                           style: context.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
@@ -475,7 +476,7 @@ class HomeMenuContent extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            item.componentName ?? '',
+            controller.getDisplayName(item),
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -642,7 +643,9 @@ class HomeMenuContent extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  item.componentName ?? 'unknown_menu'.tr,
+                  controller.getDisplayName(item).isNotEmpty
+                      ? controller.getDisplayName(item)
+                      : 'unknown_menu'.tr,
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -982,7 +985,9 @@ class _DynamicNavigationBottomSheetState
                 const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  currentItem.componentName ?? 'menu'.tr,
+                  widget.controller.getDisplayName(currentItem).isNotEmpty
+                      ? widget.controller.getDisplayName(currentItem)
+                      : 'menu'.tr,
                   style: context.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     fontSize: 20,
@@ -1044,7 +1049,7 @@ class _DynamicNavigationBottomSheetState
                       ),
                     ),
                     title: Text(
-                      child.componentName ?? '',
+                      widget.controller.getDisplayName(child),
                       style: context.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         fontSize: 15,

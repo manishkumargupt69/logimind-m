@@ -91,13 +91,11 @@ class _StnLineItemDialogState extends State<StnLineItemDialog> {
 
   void _onSaveItem() {
     if (line.itemSubGroupId == null || line.itemSubGroupId!.isEmpty) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError('Please select Item Sub Group'.tr);
+      SnackbarHelper.showError('Please select Item Sub Group'.tr, title: "Error");
       return;
     }
     if (line.itemId == null || line.itemId!.isEmpty) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError('Please select Item Name'.tr);
+      SnackbarHelper.showError('Please select Item Name'.tr, title: "Error");
       return;
     }
 
@@ -108,39 +106,33 @@ class _StnLineItemDialogState extends State<StnLineItemDialog> {
     });
 
     if (isDuplicate) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError('This item is already added to the list.'.tr);
+      SnackbarHelper.showError('This item is already added to the list.'.tr, title: "Error");
       return;
     }
 
     final req = int.tryParse(line.requestedQtyCtrl.text) ?? 0;
     final avl = int.tryParse(line.availableQtyCtrl.text) ?? 0;
     if (req <= 0) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError('Please enter Request Qty'.tr);
+      SnackbarHelper.showError('Please enter Request Qty'.tr, title: "Error");
       return;
     }
     if (req > avl) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError('Request Quantity cannot be greater than Available Quantity ($avl).'.tr);
+      SnackbarHelper.showError('Request Quantity cannot be greater than Available Quantity ($avl).'.tr, title: "Error");
       return;
     }
     if (line.stockStatusId == null || line.stockStatusId!.isEmpty) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError('Please select Stock Status'.tr);
+      SnackbarHelper.showError('Please select Stock Status'.tr, title: "Error");
       return;
     }
     if (line.inventoryStatusId == null || line.inventoryStatusId!.isEmpty) {
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError('Please select Inventory Status'.tr);
+      SnackbarHelper.showError('Please select Inventory Status'.tr, title: "Error");
       return;
     }
 
     if (line.needsSerial.value) {
       final req = int.tryParse(line.requestedQtyCtrl.text) ?? 1;
       if (line.serialNumbers.length != req) {
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showError('Please add $req serial number(s) (added: ${line.serialNumbers.length})'.tr);
+        SnackbarHelper.showError('Please add $req serial number(s) (added: ${line.serialNumbers.length})'.tr, title: "Error");
         return;
       }
     }
@@ -148,8 +140,7 @@ class _StnLineItemDialogState extends State<StnLineItemDialog> {
     _isSaved = true;
     if (!widget.isEditing) {
       c.lineItems.add(line);
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showSuccess('1 item added successfully'.tr);
+      SnackbarHelper.showSuccess('1 item added successfully'.tr, title: "Success");
       setState(() {
         line = StnLineItem();
         _isSaved = false;
@@ -167,8 +158,7 @@ class _StnLineItemDialogState extends State<StnLineItemDialog> {
       }
       c.lineItems.refresh();
       Get.back();
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showSuccess('Item updated successfully'.tr);
+      SnackbarHelper.showSuccess('Item updated successfully'.tr, title: "Success");
     }
   }
 
@@ -360,9 +350,9 @@ class _StnLineItemDialogState extends State<StnLineItemDialog> {
                   final req = int.tryParse(v) ?? 0;
                   final avl = int.tryParse(line.availableQtyCtrl.text) ?? 0;
                   if (req > avl) {
-                    SnackbarHelper.clearAll();
                     SnackbarHelper.showError(
                       'Request Quantity cannot be greater than Available Quantity ($avl).'.tr,
+                      title: "Error",
                     );
                   }
                   if (line.needsSerial.value && line.serialNumbers.length > req) {
@@ -424,8 +414,7 @@ class _StnLineItemDialogState extends State<StnLineItemDialog> {
                       InkWell(
                         onTap: () async {
                           if (!hasQty) {
-                            SnackbarHelper.clearAll();
-                            SnackbarHelper.showError("Please enter Request Qty first".tr);
+                            SnackbarHelper.showError("Please enter Request Qty first".tr, title: "Error");
                             return;
                           }
                           final res = await SerialNumbersSheet.show(

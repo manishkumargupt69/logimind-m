@@ -311,12 +311,16 @@ class OrmVehicle {
 
 class OrmWorkGroup {
   final OrmWorkSubGroup? itemWorkSubGroup;
-  OrmWorkGroup({this.itemWorkSubGroup});
+  final String? nameCode;
+  final String? itemGroupName;
+  OrmWorkGroup({this.itemWorkSubGroup, this.nameCode, this.itemGroupName});
   factory OrmWorkGroup.fromJson(Map<String, dynamic> json) => OrmWorkGroup(
         itemWorkSubGroup: json['itemWorkSubGroup'] is Map
             ? OrmWorkSubGroup.fromJson(
                 Map<String, dynamic>.from(json['itemWorkSubGroup']))
             : null,
+        nameCode: json['nameCode']?.toString(),
+        itemGroupName: json['itemGroupName']?.toString(),
       );
 }
 

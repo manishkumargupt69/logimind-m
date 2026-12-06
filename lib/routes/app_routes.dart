@@ -16,6 +16,7 @@ class AppRoutes {
   static const String support = '/support/supportTicket';
   static const String createTicket = '/create-ticket';
   static const String settings = '/settings';
+  static const String defaultUom = '/settings/default-uom';
   static const String profile = '/profile';
   static const String faceVerification = '/face/faceVerification';
   static const String ticketAssigned = '/myActionable/ticketAssigned';
@@ -73,11 +74,12 @@ class AppRoutes {
   static const String tyreJobSheetForm = '/fleetMaintenance/tyreJobSheet/form';
   static const String jobSheetForm = '/jobsheet/form';
   static const String mechanicAssignment = '/fleetMaintenance/jobSheetManagement/mechanicAssignment';
+  static const String mechanicWorkTransfer = '/fleetMaintenance/jobSheetManagement/mechanicWorkTransfer';
   static const String task = '/fleetMaintenance/jobSheetManagement/task';
   static const String materialIssue = '/fleetMaintenance/jobSheetManagement/materialIssue';
   static const String materialRequest = '/procurement/materialRequest';
   static const String tyreManagement = '/fleetMaintenance/tyreManagement';
-  static const String tyreMaster = '/fleetMaintenance/tyreMaster';
+  static const String tyreMaster = '/masterData/fleet-maintenance/tyre-master';
   static const String traceTyre='/fleetMaintenance/traceTyre';
   static const String tyreScrapRetreadClaim = '/fleet-maintenance/tyre-fleet-managment';
   static const String tyreScrapRetreadClaimForm = '/fleet-maintenance/tyre-fleet-managment/form';

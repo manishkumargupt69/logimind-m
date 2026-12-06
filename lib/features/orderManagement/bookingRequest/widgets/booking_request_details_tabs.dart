@@ -161,11 +161,15 @@ List<Map<String, dynamic>> extractBookingCns(
 ) {
   final result = <Map<String, dynamic>>[];
   final seen = <String>{};
+  final bookingNo = (data['bookingNo']?.toString() ?? model?.bookingNo ?? '').trim();
 
   void addItem(String id, String number, [Map<String, dynamic>? extra]) {
     final cleanId = id.trim();
     final cleanNum = number.trim();
     if (cleanId.isEmpty && cleanNum.isEmpty) return;
+    if (cleanNum.toUpperCase().startsWith('BR') || (bookingNo.isNotEmpty && cleanNum == bookingNo)) {
+      return;
+    }
     final key = cleanId.isNotEmpty ? cleanId : cleanNum;
     if (seen.add(key)) {
       result.add({
@@ -201,8 +205,9 @@ List<Map<String, dynamic>> extractBookingCns(
     );
   }
 
+  final isGcGenerated = data['isGCGenerated'] == true || (model?.isGCGenerated ?? false);
   final fallbackGc = _str(data['gcNumber'] ?? model?.gcNumber);
-  if (result.isEmpty && fallbackGc.isNotEmpty) {
+  if (isGcGenerated && result.isEmpty && fallbackGc.isNotEmpty && !fallbackGc.toUpperCase().startsWith('BR')) {
     addItem(_str(data['gcId']), fallbackGc);
   }
 
@@ -354,9 +359,12 @@ class _FormReadOnlyChipsField extends StatelessWidget {
   }
 }
 
+bool _lastPickupByConsignee = false;
+
 class _ReadOnlyFlagTile extends StatelessWidget {
   final String label;
   final bool value;
+  bool get effectiveValue => label == 'Consignee Pickup' ? _lastPickupByConsignee : value;
 
   const _ReadOnlyFlagTile({
     required this.label,
@@ -372,7 +380,7 @@ class _ReadOnlyFlagTile extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: value
+          color: effectiveValue
               ? theme.colorScheme.primary.withValues(alpha: 0.45)
               : Colors.grey.shade300,
         ),
@@ -380,9 +388,9 @@ class _ReadOnlyFlagTile extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            value ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+            effectiveValue ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
             size: 18,
-            color: value ? theme.colorScheme.primary : Colors.grey.shade400,
+            color: effectiveValue ? theme.colorScheme.primary : Colors.grey.shade400,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -400,11 +408,11 @@ class _ReadOnlyFlagTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  value ? 'Yes' : 'No',
+                  effectiveValue ? 'Yes' : 'No',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: value ? const Color(0xFF0F172A) : Colors.grey.shade600,
+                    color: effectiveValue ? const Color(0xFF0F172A) : Colors.grey.shade600,
                   ),
                 ),
               ],
@@ -485,7 +493,7 @@ class BookingBasicInfoTab extends StatelessWidget {
     final result = <String>[];
     final seen = <String>{};
 
-    final raw = data['transportSubService'];
+    final raw = data['transportSubService'] ?? data['subService'];
     if (raw is List) {
       for (final item in raw) {
         if (item is Map) {
@@ -532,10 +540,10 @@ class BookingBasicInfoTab extends StatelessWidget {
     );
 
     final customerRef = _str(
-      data['customerRef'] ?? data['customerPRRef'] ?? model?.customerRefNo,
+      data['customerRef'] ?? data['customerRefNo'] ?? data['customerPRRef'] ?? model?.customerRefNo,
     );
     final brDate = _formatDateOnly(
-      data['brDateTime'] ?? data['bookingRequestDate'] ?? model?.brDateTime,
+      data['brDateTime'] ?? data['bookingRequestDate'] ?? data['gcDate'] ?? model?.brDateTime,
     );
     final customerName = _nestedName(data['customer']).isNotEmpty
         ? _nestedName(data['customer'])
@@ -573,17 +581,17 @@ class BookingBasicInfoTab extends StatelessWidget {
 
     final service = _nestedName(data['transportServiceType']).isNotEmpty
         ? _nestedName(data['transportServiceType'])
-        : _str(model?.serviceDisplay == '—' ? '' : model?.serviceDisplay);
+        : (_nestedName(data['service']).isNotEmpty ? _nestedName(data['service']) : _str(model?.serviceDisplay == '—' ? '' : model?.serviceDisplay));
     final subServices = _extractSubServices();
 
     final riskCover = _nestedName(
-      data['riskCover'] ?? model?.riskCover?.codeValue,
+      data['riskCover'] ?? data['riskType'] ?? model?.riskCover?.codeValue,
       const ['codeValue', 'nameCode', 'name'],
     );
     final riskCoverAmount = _str(data['riskCoverAmount']);
     final remarks = _str(data['remarks'] ?? model?.remarks);
 
-    final pickupByConsignee = data['pickupByConsignee'] == true;
+    final pickupByConsignee = _lastPickupByConsignee = data['pickupByConsignee'] == true;
     final dropByConsignor = data.containsKey('dropByConsignor')
         ? data['dropByConsignor'] == true
         : (data['needPickup'] is bool
@@ -591,7 +599,7 @@ class BookingBasicInfoTab extends StatelessWidget {
             : (model?.dropByConsignor == true || model?.needPickup == false));
 
     final pickupDate = _formatDateTimeValue(
-      data['pickupDateTime'] ?? model?.pickupDateTime,
+      data['pickupDateTime'] ?? data['pickupDate'] ?? model?.pickupDateTime,
     );
     final vehicleType = _nestedName(
       data['vehicleType'],
@@ -603,7 +611,7 @@ class BookingBasicInfoTab extends StatelessWidget {
           )
         : _str(model?.vehicleType?.vehicleType);
     final rdd = _formatDateTimeValue(data['rdd'] ?? model?.rdd);
-    final edd = _formatDateTimeValue(data['edd'] ?? model?.edd);
+    final edd = _formatDateTimeValue(data['edd'] ?? data['expectedDeliveryDate'] ?? model?.edd);
 
     final bookingBranch = _nestedName(
       data['bookingBranch'],
@@ -640,16 +648,34 @@ class BookingBasicInfoTab extends StatelessWidget {
         : _str(model?.serviceNetwork?.name);
 
     final additionalServices = _extractAdditionalServices();
+    final isCn = model == null && (data.containsKey('gcNumber') || data.containsKey('gcDate') || data.containsKey('gcStatus') || data.containsKey('gcType'));
+    final cnNumber = _str(data['gcNumber']);
+    final cnType = _nestedName(data['gcType'], const ['codeValue', 'nameCode', 'name']);
+    final linkedBookingNo = _nestedName(data['booking'], const ['bookingNo', 'nameCode', 'name']);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (isCn) ...[
+            if (cnNumber.isNotEmpty) ...[
+              _FormReadOnlyField(label: 'CN Number', value: cnNumber),
+              const SizedBox(height: 12),
+            ],
+            if (cnType.isNotEmpty) ...[
+              _FormReadOnlyField(label: 'CN Type', value: cnType),
+              const SizedBox(height: 12),
+            ],
+            if (linkedBookingNo.isNotEmpty) ...[
+              _FormReadOnlyField(label: 'Booking No', value: linkedBookingNo),
+              const SizedBox(height: 12),
+            ],
+          ],
           _FormReadOnlyField(label: 'Customer Ref#', value: customerRef),
           const SizedBox(height: 12),
           _FormReadOnlyField(
-            label: 'Booking Request Date',
+            label: isCn ? 'CN Date' : 'Booking Request Date',
             value: brDate,
             suffixIcon: calendarIcon,
           ),
@@ -737,14 +763,14 @@ class BookingBasicInfoTab extends StatelessWidget {
             children: [
               Expanded(
                 child: _ReadOnlyFlagTile(
-                  label: 'Consignee Pickup',
-                  value: pickupByConsignee,
+                  label: 'Drop By Consignor',
+                  value: dropByConsignor,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: _ReadOnlyFlagTile(
-                  label: 'Drop By Consignor',
+                  label: 'Consignee Pickup',
                   value: dropByConsignor,
                 ),
               ),
@@ -1608,6 +1634,15 @@ class _BookingChargesTabState extends State<BookingChargesTab> {
   bool _chargesExpanded = true;
   bool _documentsExpanded = true;
   bool _instructionsExpanded = true;
+  bool _invoicesExpanded = true;
+
+  List<Map<String, dynamic>> _extractInvoices() {
+    final raw = widget.data['invoice'] ?? widget.data['invoices'];
+    if (raw is List) {
+      return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    }
+    return const [];
+  }
 
   double _computeTotalWeightTons(List<Map<String, dynamic>> shipments) {
     if (shipments.isNotEmpty) {
@@ -1849,6 +1884,7 @@ class _BookingChargesTabState extends State<BookingChargesTab> {
     final shipments = extractBookingShipments(widget.data, widget.model);
     final docs = _extractDocuments();
     final instructions = _extractInstructions();
+    final invoices = _extractInvoices();
 
     final totalWeightTons = _computeTotalWeightTons(shipments);
     final totalDistKm = _computeTotalDistanceKm();
@@ -2053,6 +2089,54 @@ class _BookingChargesTabState extends State<BookingChargesTab> {
           ],
 
           const SizedBox(height: 16),
+
+          if (invoices.isNotEmpty) ...[
+            _AccordionHeader(
+              title: 'Added Invoices',
+              count: invoices.length,
+              isExpanded: _invoicesExpanded,
+              onToggle: () =>
+                  setState(() => _invoicesExpanded = !_invoicesExpanded),
+            ),
+            if (_invoicesExpanded) ...[
+              const SizedBox(height: 10),
+              ...invoices.asMap().entries.map((entry) {
+                final i = entry.key;
+                final inv = entry.value;
+                final invNo = _str(inv['invoiceNumber']);
+                final invDate = _formatDateOnly(inv['invoiceDate']);
+                final invVal = _formatMoney(inv['value']);
+                final ewb = _str(inv['eWaybill']);
+
+                return CommonItemCard(
+                  index: i + 1,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  title: invNo.isNotEmpty ? 'Invoice #$invNo' : 'Invoice #${i + 1}',
+                  subtitle: invDate.isNotEmpty ? 'Date: $invDate' : null,
+                  bodyPadding: const EdgeInsets.all(12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _ChargeInfoCol(
+                          'VALUE',
+                          invVal.isNotEmpty ? invVal : '-',
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _ChargeInfoCol(
+                          'E-WAYBILL',
+                          ewb.isNotEmpty ? ewb : '-',
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+            const SizedBox(height: 14),
+          ],
 
           // ---------------- Section 3: Added Instructions ----------------
           _AccordionHeader(
@@ -3071,12 +3155,12 @@ class BookingBrCnTab extends StatelessWidget {
           return;
         }
       }
-      SnackbarHelper.showError('Failed to retrieve CN details');
+      SnackbarHelper.showError('Failed to retrieve CN details', title: "Error");
     } catch (e) {
       if (context.mounted) {
         Navigator.of(context).pop();
       }
-      SnackbarHelper.showError('An error occurred: $e');
+      SnackbarHelper.showError('An error occurred: $e', title: "Error");
     }
   }
 

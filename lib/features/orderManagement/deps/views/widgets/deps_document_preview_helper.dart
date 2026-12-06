@@ -61,7 +61,7 @@ class DepsDocumentPreviewHelper {
   static void openDocument(BuildContext context, Map<String, dynamic> item) async {
     final rawPath = extractDocumentPath(item);
     if (rawPath.isEmpty) {
-      SnackbarHelper.showError('Document file path/URL not available.');
+      SnackbarHelper.showError('Document file path/URL not available.', title: "Error");
       return;
     }
 
@@ -114,7 +114,7 @@ class DepsDocumentPreviewHelper {
       if (context.mounted) {
         Navigator.pop(context);
       }
-      SnackbarHelper.showError('Could not open PDF document: $e');
+      SnackbarHelper.showError('Could not open PDF document: $e', title: "Error");
     }
   }
 }

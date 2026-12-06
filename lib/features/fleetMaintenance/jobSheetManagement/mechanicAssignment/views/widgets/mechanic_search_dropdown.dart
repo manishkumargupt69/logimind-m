@@ -35,23 +35,62 @@ class MechanicSearchDropdown extends StatelessWidget {
         "sortOrder": "desc",
         "include": {
           "mechanicType": {
-            "select": {"codeValue": true}
+            "select": {
+              "codeValue": true
+            }
+          },
+          "workGroup": {
+            "select": {
+              "id": true,
+              "itemGroupName": true,
+              "nameCode": true
+            }
           },
           "skillMatrix": {
-            "where": {"workSubGroupId": workSubGroupId},
             "select": {
+              "id": true,
               "workSubGroupId": true,
+              "itemSubGroupId": true,
               "workSubGroup": {
                 "select": {
-                  "itemWorkSubGroupId": true,
-                  "itemWorkSubGroup": {
-                    "select": {"codeValue": true}
-                  }
+                  "id": true,
+                  "itemSubGroupName": true,
+                  "nameCode": true
+                }
+              },
+              "itemSubGroup": {
+                "select": {
+                  "id": true,
+                  "itemSubGroupName": true,
+                  "nameCode": true
                 }
               },
               "skillLevel": {
-                "select": {"codeValue": true}
+                "select": {
+                  "id": true,
+                  "codeValue": true
+                }
               },
+              "fromDate": true,
+              "toDate": true
+            }
+          },
+          "vendorTeam": {
+            "select": {
+              "id": true,
+              "nameCode": true
+            }
+          },
+          "vendor": {
+            "select": {
+              "id": true,
+              "nameCode": true
+            }
+          },
+          "employee": {
+            "select": {
+              "id": true,
+              "nameCode": true
             }
           }
         },

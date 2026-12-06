@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:transportation/core/services/api/endpoints.dart';
-import 'package:transportation/core/widgets/buttons/custom_button.dart';
-import 'package:transportation/core/widgets/navigation/gradient_app_bar.dart';
+import 'package:transportation/core/utils/snackbar_helper.dart';
+import 'package:transportation/core/widgets/buttons/common_form_action_bar.dart';
 import 'package:transportation/core/widgets/dropdowns/lazy_mockup_searchable_dropdown.dart';
-import 'package:transportation/core/widgets/dropdowns/searchable_dropdown.dart';
 import 'package:transportation/core/widgets/inputs/custom_text_field.dart';
-import 'package:transportation/core/widgets/dialogs/common_form_dialog.dart';
+import 'package:transportation/core/widgets/navigation/gradient_app_bar.dart';
 import 'package:transportation/features/hub/hub_loading/controller/hub_loading_controller.dart';
 import 'package:transportation/features/hub/hub_loading/model/hub_loading_models.dart';
-import 'package:transportation/features/hub/hub_receipt/view/hub_receipt_screen.dart'; // To reuse ScannerScreen
+import 'package:transportation/features/hub/hub_loading/view/widgets/hub_loading_scanner_sheet.dart';
+import 'package:transportation/features/hub/shared/widgets/hub_metrics_bottom_bar.dart';
 
 class HubLoadingScreen extends GetView<HubLoadingController> {
   const HubLoadingScreen({super.key});
@@ -23,267 +23,127 @@ class HubLoadingScreen extends GetView<HubLoadingController> {
       appBar: const GradientAppBar(
         title: 'Hub Loading',
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            // Tabs Row with Filter Button beside the tabs
-            Obx(() => Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        height: 48,
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade200.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade300.withValues(alpha: 0.6)),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _buildSegmentedTab(
-                                context,
-                                label: 'Eligible Items',
-                                count: controller.eligibleItems.length,
-                                index: 0,
-                              ),
-                            ),
-                            Expanded(
-                              child: _buildSegmentedTab(
-                                context,
-                                label: 'Scanned Items',
-                                count: controller.scannedItems.length,
-                                index: 1,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildFilterButton(context),
-                  ],
-                )),
+      body: RefreshIndicator(
+        onRefresh: () => controller.searchHubCNInv(),
+        child: NestedScrollView(
+          headerSliverBuilder: (context, innerBoxIsScrolled) {
+            return [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 14.0),
+                  child: _buildTopFiltersSection(context),
+                ),
+              ),
+            ];
+          },
+          body: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 2. Underlined Tab Bar with Select All on the right (like Image 2)
+                Obx(() => _buildTabBar(context)),
 
-            // Active Filter / Selected Trip Summary Bar
-            _buildActiveTripSummary(context),
+                const SizedBox(height: 10),
 
-            const SizedBox(height: 16),
-            Obx(() {
-              final isEligible = controller.selectedTabIndex.value == 0;
-              final items = isEligible ? controller.filteredEligibleItems : controller.scannedItems;
-              return _buildItemSection(
-                context,
-                items: items,
-                isEligible: isEligible,
-              );
-            }),
-          ],
+                // 3. Tab Content
+                Expanded(
+                  child: Obx(() {
+                    if (controller.isLoading.value &&
+                        controller.eligibleItems.isEmpty &&
+                        controller.scannedItems.isEmpty) {
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 48.0),
+                          child: CircularProgressIndicator(),
+                        ),
+                      );
+                    }
+
+                    final isEligible = controller.selectedTabIndex.value == 0;
+                    return isEligible
+                        ? _buildEligibleSection(context)
+                        : _buildScannedSection(context);
+                  }),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
       bottomNavigationBar: Obx(() {
-        final canSubmit = controller.hasSelectedScannedItems;
-        final isEligibleTab = controller.selectedTabIndex.value == 0;
+        final isScannedTab = controller.selectedTabIndex.value == 1;
+        final currentCount = isScannedTab ? controller.scannedCount : controller.eligibleCount;
+        final currentWeight = isScannedTab ? controller.scannedWeight : controller.eligibleWeight;
+        final currentVolume = isScannedTab ? controller.scannedVolume : controller.eligibleVolume;
+        final scannedCount = controller.scannedCount;
+        final selectedEligibleCount = controller.selectedEligibleIds.length;
+        final selectedScannedCount = controller.selectedScannedIds.length;
 
-        if (isEligibleTab) return const SizedBox.shrink();
+        Widget? actionBar;
+        if (!isScannedTab && selectedEligibleCount > 0) {
+          actionBar = CommonFormActionBar(
+            onSubmit: () => controller.scanSelectedEligible(),
+            submitLabel: 'Scan Selected ($selectedEligibleCount)',
+            submitIcon: Icons.qr_code_scanner_rounded,
+            isSubmitting: controller.isLoading.value,
+            submitColor: const Color(0xFFD97706),
+          );
+        } else if (!isScannedTab && scannedCount > 0) {
+          actionBar = CommonFormActionBar(
+            onSubmit: () => controller.selectedTabIndex.value = 1,
+            submitLabel: 'View Scanned GHUs ($scannedCount)',
+            submitIcon: Icons.arrow_forward_rounded,
+            submitColor: const Color(0xFF2563EB),
+          );
+        } else if (isScannedTab && selectedScannedCount > 0) {
+          actionBar = CommonFormActionBar(
+            onSubmit: controller.loadTrip,
+            submitLabel: 'Load Trip ($selectedScannedCount)',
+            submitIcon: Icons.local_shipping_outlined,
+            isSubmitting: controller.isLoading.value,
+            submitColor: theme.primaryColor,
+          );
+        } else if (isScannedTab && scannedCount > 0) {
+          actionBar = CommonFormActionBar(
+            onSubmit: () {
+              SnackbarHelper.showWarning(
+                'Please select at least one scanned consignment to load trip',
+                title: 'Warning',
+              );
+            },
+            submitLabel: 'Select items to Load Trip',
+            submitIcon: Icons.local_shipping_outlined,
+            submitColor: Colors.grey.shade400,
+          );
+        }
 
-        return Container(
-          padding: const EdgeInsets.all(16.0),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 8,
-                offset: const Offset(0, -2),
-              ),
-            ],
-          ),
-          child: CustomButton(
-            text: 'Load Trip',
-            onPressed: canSubmit ? controller.submitLoading : null,
-            isLoading: controller.isLoading.value,
-            height: 50,
-            gradient: canSubmit
-                ? LinearGradient(
-                    colors: [
-                      Color.alphaBlend(Colors.white.withValues(alpha: 0.35), theme.primaryColor),
-                      Color.alphaBlend(Colors.white.withValues(alpha: 0.10), theme.primaryColor),
-                      Color.alphaBlend(Colors.black.withValues(alpha: 0.18), theme.primaryColor),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
-            color: canSubmit ? null : Colors.grey.shade400,
-            textColor: Colors.white,
-            icon: Icons.local_shipping_outlined,
-          ),
+        if (controller.eligibleItems.isEmpty && controller.scannedItems.isEmpty && actionBar == null) {
+          return const SizedBox.shrink();
+        }
+
+        return HubMetricsBottomBar(
+          count: currentCount,
+          weightKg: currentWeight,
+          volumeCft: currentVolume,
+          actionBar: actionBar,
         );
       }),
     );
   }
 
-  Widget _buildFilterButton(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Obx(() {
-      final bool hasFilter = controller.selectedTripId.value.isNotEmpty;
-
-      return Container(
-        height: 48,
-        width: 48,
-        decoration: BoxDecoration(
-          color: hasFilter ? theme.primaryColor : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: hasFilter ? theme.primaryColor : Colors.grey.shade300,
-            width: 1.2,
-          ),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => _showFilterDialog(context),
-            borderRadius: BorderRadius.circular(12),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(
-                  Icons.tune_rounded,
-                  color: hasFilter ? Colors.white : theme.primaryColor,
-                  size: 20,
-                ),
-                if (hasFilter)
-                  Positioned(
-                    top: 9,
-                    right: 9,
-                    child: Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-    });
-  }
-
-  Widget _buildActiveTripSummary(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Obx(() {
-      if (controller.selectedTripId.value.isEmpty) {
-        return const SizedBox.shrink();
-      }
-
-      final tripNumber = controller.selectedTripData['tripNumber'] ?? controller.selectedTripId.value;
-      final veh = controller.vehicleNumber.value;
-      final loc = controller.selectedLocationName.value;
-
-      return Container(
-        margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: theme.primaryColor.withValues(alpha: 0.2)),
-          boxShadow: [
-            BoxShadow(
-              color: theme.primaryColor.withValues(alpha: 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: theme.primaryColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(Icons.local_shipping_outlined, size: 20, color: theme.primaryColor),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tripNumber,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: theme.primaryColor,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    [
-                      if (loc.isNotEmpty) loc,
-                      if (veh.isNotEmpty && veh != 'N/A') 'Vehicle: $veh',
-                    ].join(' • '),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.grey.shade600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            OutlinedButton(
-              onPressed: () => _showFilterDialog(context),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                minimumSize: const Size(0, 30),
-                side: BorderSide(color: theme.primaryColor.withValues(alpha: 0.5)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              child: Text(
-                'Change',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: theme.primaryColor,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    });
-  }
-
-  void _showFilterDialog(BuildContext context) {
-    Get.dialog(
-      Obx(() => CommonFormDialog(
-            title: 'Filter Loadings',
-            showCloseIcon: true,
-            onClose: () => Get.back(),
-            showCloseButton: true,
-            closeButtonText: 'Clear Filter',
-            onCloseButton: controller.clearFilters,
-            showSaveAndCloseButton: true,
-            saveAndCloseButtonText: 'Search',
-            isSavingAndClosing: controller.isLoading.value,
-            onSaveAndClose: () {
-              controller.search();
-              Get.back();
-            },
-            children: [
-              LazyMockupSearchableDropdown<String>(
-                label: 'Location (Branch)',
+  // Top Filter Controls (Location, Bay, Destination, Date & Time)
+  Widget _buildTopFiltersSection(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 1. Location (Branch)
+          Obx(() => LazyMockupSearchableDropdown<String>(
+                label: 'Location (Branch) *',
                 hint: 'Select Location',
-                value: controller.selectedLocationId.value.isEmpty ? null : controller.selectedLocationId.value,
+                value: controller.selectedLocationId.value.isEmpty
+                    ? null
+                    : controller.selectedLocationId.value,
                 endpoint: Endpoints.searchLocation(),
                 optionLabel: 'nameCode',
                 optionValue: 'id',
@@ -296,690 +156,847 @@ class HubLoadingScreen extends GetView<HubLoadingController> {
                   }
                 },
                 onOptionSelected: controller.onLocationSelected,
-                selectedOptionData: controller.selectedLocationData.isEmpty ? null : controller.selectedLocationData,
-              ),
-              const SizedBox(height: 16),
-              LazyMockupSearchableDropdown<String>(
-                label: 'Trip',
-                hint: 'Select Trip',
-                value: controller.selectedTripId.value.isEmpty ? null : controller.selectedTripId.value,
-                endpoint: Endpoints.searchTrip(),
-                optionLabel: 'tripNumber',
+                selectedOptionData: controller.selectedLocationData.isEmpty
+                    ? null
+                    : controller.selectedLocationData,
+              )),
+
+          const SizedBox(height: 10),
+
+          // 2. Bay Dropdown
+          Obx(() => LazyMockupSearchableDropdown<String>(
+                label: 'Bay *',
+                hint: 'Select Bay',
+                value: controller.selectedBayId.value.isEmpty
+                    ? null
+                    : controller.selectedBayId.value,
+                endpoint: Endpoints.searchBayMaster(),
+                optionLabel: 'bayNumber',
                 optionValue: 'id',
-                labelField: 'tripNumber',
-                payload: controller.getTripPayload(),
+                labelField: 'bayNumber',
+                payload: controller.getBayPayload(),
+                responseTransform: (res) {
+                  final list = res is List
+                      ? res
+                      : (res?['data']?['data'] as List? ?? []);
+                  return list.where((item) {
+                    final bayNum = item['bayNumber']?.toString().trim();
+                    return bayNum != null && bayNum.isNotEmpty;
+                  }).toList();
+                },
                 onChanged: (val) {
-                  controller.selectedTripId.value = val ?? '';
+                  controller.selectedBayId.value = val ?? '';
                   if (val == null) {
-                    controller.selectedTripData.clear();
+                    controller.selectedBayData.clear();
                   }
                 },
-                onOptionSelected: controller.onTripSelected,
-                selectedOptionData: controller.selectedTripData.isEmpty ? null : controller.selectedTripData,
+                onOptionSelected: controller.onBaySelected,
+                selectedOptionData: controller.selectedBayData.isEmpty
+                    ? null
+                    : controller.selectedBayData,
+              )),
+
+          const SizedBox(height: 10),
+
+          // 3. Destination (Branch) Dropdown
+          Obx(() => LazyMockupSearchableDropdown<String>(
+                label: 'Destination (Branch) *',
+                hint: 'Select Destination',
+                value: controller.selectedDestinationId.value.isEmpty
+                    ? null
+                    : controller.selectedDestinationId.value,
+                endpoint: Endpoints.searchLocation(),
+                optionLabel: 'nameCode',
+                optionValue: 'id',
+                labelField: 'nameCode',
+                payload: controller.getDestinationPayload(),
+                onChanged: (val) {
+                  controller.selectedDestinationId.value = val ?? '';
+                  if (val == null) {
+                    controller.selectedDestinationData.clear();
+                  }
+                },
+                onOptionSelected: controller.onDestinationSelected,
+                selectedOptionData: controller.selectedDestinationData.isEmpty
+                    ? null
+                    : controller.selectedDestinationData,
+              )),
+
+          const SizedBox(height: 10),
+
+          // 4. Date & Time (CustomTextField)
+          CustomTextField(
+            label: 'Date & Time *',
+            hintText: 'Select Date & Time',
+            controller: controller.dateTimeController,
+            readOnly: true,
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.calendar_month_outlined, size: 20),
+              onPressed: () => controller.pickDateTime(context),
+            ),
+            onTap: () => controller.pickDateTime(context),
+          ),
+        ],
+      );
+  }
+
+  // Underlined Tab Bar with Select All Checkbox on the right (matching Image 2)
+  Widget _buildTabBar(BuildContext context) {
+    final theme = Theme.of(context);
+    final isEligible = controller.selectedTabIndex.value == 0;
+    final currentList = isEligible
+        ? controller.filteredEligibleItems
+        : controller.filteredScannedItems;
+    final currentSelection = isEligible
+        ? controller.selectedEligibleIds
+        : controller.selectedScannedIds;
+    final isAllSelected = currentList.isNotEmpty &&
+        currentSelection.length == currentList.length;
+
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: Colors.grey.shade300,
+            width: 1.0,
+          ),
+        ),
+      ),
+      padding: const EdgeInsets.only(bottom: 2.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          // Left side: Eligible (count), Scanned (count)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildTabItem(
+                title: 'Eligible (${controller.eligibleCount})',
+                isActive: isEligible,
+                onTap: () => controller.selectedTabIndex.value = 0,
+                theme: theme,
               ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: CustomTextField(
-                      label: 'Vehicle Number',
-                      hintText: 'Auto-filled',
-                      controller: TextEditingController(text: controller.vehicleNumber.value),
-                      readOnly: true,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: CustomTextField(
-                      label: 'Driver Name',
-                      hintText: 'Auto-filled',
-                      controller: TextEditingController(text: controller.driverName.value),
-                      readOnly: true,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: CustomTextField(
-                      label: 'Loading Date & Time',
-                      hintText: 'Auto-filled',
-                      controller: TextEditingController(text: controller.currentDateTime.value),
-                      readOnly: true,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: CustomTextField(
-                      label: 'Vehicle Capacity',
-                      hintText: 'Auto-filled',
-                      controller: TextEditingController(text: controller.vehicleCapacity.value),
-                      readOnly: true,
-                    ),
-                  ),
-                ],
+              const SizedBox(width: 12),
+              _buildTabItem(
+                title: 'Scanned (${controller.scannedCount})',
+                isActive: !isEligible,
+                onTap: () => controller.selectedTabIndex.value = 1,
+                theme: theme,
               ),
             ],
-          )),
+          ),
+
+          // Right side: Select All label and Checkbox at extreme right (Image 2)
+          if (currentList.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4.0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Select All',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade800,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: Checkbox(
+                      value: isAllSelected,
+                      activeColor: theme.primaryColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      side: BorderSide(color: Colors.grey.shade400, width: 1.5),
+                      onChanged: (val) {
+                        if (isEligible) {
+                          controller.toggleAllEligible(val);
+                        } else {
+                          controller.toggleAllScanned(val);
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      )
     );
   }
 
-  Widget _buildSegmentedTab(BuildContext context, {required String label, required int count, required int index}) {
-    final theme = Theme.of(context);
-    final isSelected = controller.selectedTabIndex.value == index;
-
+  Widget _buildTabItem({
+    required String title,
+    required bool isActive,
+    required VoidCallback onTap,
+    required ThemeData theme,
+  }) {
     return GestureDetector(
-      onTap: () => controller.selectedTabIndex.value = index,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeInOut,
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
         decoration: BoxDecoration(
-          gradient: isSelected
-              ? LinearGradient(
-                  colors: [
-                    Color.alphaBlend(Colors.white.withValues(alpha: 0.35), theme.primaryColor),
-                    Color.alphaBlend(Colors.white.withValues(alpha: 0.10), theme.primaryColor),
-                    Color.alphaBlend(Colors.black.withValues(alpha: 0.18), theme.primaryColor),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null,
-          color: isSelected ? null : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: theme.primaryColor.withValues(alpha: 0.25),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ]
-              : null,
+          border: Border(
+            bottom: BorderSide(
+              color: isActive ? theme.primaryColor : Colors.transparent,
+              width: 2.5,
+            ),
+          ),
         ),
-        child: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.grey.shade600,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                  fontSize: 12.5,
-                ),
-              ),
-              const SizedBox(width: 5),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? Colors.white.withValues(alpha: 0.25)
-                      : Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.grey.shade700,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 10.5,
-                  ),
-                ),
-              ),
-            ],
+        child: Text(
+          title,
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: isActive ? theme.primaryColor : Colors.grey.shade600,
+            fontSize: 13,
           ),
         ),
       ),
     );
   }
 
-  Widget _buildItemSection(BuildContext context, {required List<HubLoadingTransaction> items, required bool isEligible}) {
+  // Tab 0: Eligible Section
+  Widget _buildEligibleSection(BuildContext context) {
     final theme = Theme.of(context);
-
-    double totalWt = items.fold(0, (sum, item) => sum + (item.weight ?? 0));
-    double totalVol = items.fold(0, (sum, item) => sum + (item.volume ?? 0));
-    final bool isNoTrip = controller.selectedTripId.value.isEmpty;
+    final items = controller.filteredEligibleItems;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (isEligible) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: CustomTextField(
-                    hintText: 'Search GHU Number',
-                    controller: controller.packageSearchController,
-                    onChanged: (val) => controller.searchFilter.value = val,
-                    prefixIcon: const Icon(Icons.search, size: 20),
-                  ),
+        // Search & Compact Actions Row (Scan Camera & Scan Selected)
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller.packageSearchController,
+                  builder: (context, value, child) {
+                    return CustomTextField(
+                      controller: controller.packageSearchController,
+                      hintText: 'Search or Enter GHU',
+                      textInputAction: TextInputAction.search,
+                      prefixIcon: const Icon(Icons.search, size: 20, color: Colors.grey),
+                      suffixIcon: value.text.isNotEmpty
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.clear, size: 16, color: Colors.grey),
+                                  splashRadius: 16,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                                  onPressed: () {
+                                    controller.packageSearchController.clear();
+                                    controller.searchFilter.value = '';
+                                  },
+                                ),
+                                IconButton(
+                                  icon: Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 16,
+                                    color: theme.primaryColor,
+                                  ),
+                                  splashRadius: 16,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                                  onPressed: controller.directScanInput,
+                                ),
+                              ],
+                            )
+                          : null,
+                      onChanged: (val) => controller.searchFilter.value = val,
+                      onSubmitted: (_) => controller.directScanInput(),
+                    );
+                  },
                 ),
-                const SizedBox(width: 10),
-                Obx(() {
-                  final canSubmit = controller.canSubmitBulk;
-                  return SizedBox(
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: canSubmit ? controller.submitBulkScan : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: canSubmit ? theme.primaryColor : Colors.grey.shade200,
-                        foregroundColor: canSubmit ? Colors.white : Colors.grey.shade500,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                      ),
-                      child: Text(
-                        'Submit (${controller.selectedTransactionIds.length})',
-                        style: TextStyle(
-                          color: canSubmit ? Colors.white : Colors.grey.shade500,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
+              ),
+              const SizedBox(width: 8),
+
+              // Select Button (Scan Selected)
+              Obx(() {
+                final selectedCount = controller.selectedEligibleIds.length;
+                final isEnabled = selectedCount > 0;
+
+                return Material(
+                  color: isEnabled ? const Color(0xFFD97706) : Colors.grey.shade200,
+                  borderRadius: BorderRadius.circular(8),
+                  child: InkWell(
+                    onTap: isEnabled ? controller.scanSelectedEligible : null,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      alignment: Alignment.center,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline,
+                            size: 18,
+                            color: isEnabled ? Colors.white : Colors.grey.shade500,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            isEnabled ? 'Select ($selectedCount)' : 'Select',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: isEnabled ? Colors.white : Colors.grey.shade500,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  );
-                }),
-              ],
-            ),
-          ),
-        ],
-
-        // Metrics and Select All bar
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: Row(
-            children: [
-              Obx(() {
-                final allSelected = items.isNotEmpty && items.every((item) => controller.selectedTransactionIds.contains(item.id));
-                return InkWell(
-                  onTap: items.isEmpty ? null : () {
-                    if (allSelected) {
-                      for (var item in items) {
-                        if (item.id != null) controller.selectedTransactionIds.remove(item.id!);
-                      }
-                    } else {
-                      for (var item in items) {
-                        if (item.id != null) controller.selectedTransactionIds.add(item.id!);
-                      }
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: Checkbox(
-                          value: allSelected,
-                          onChanged: items.isEmpty ? null : (val) {
-                            if (val == true) {
-                              for (var item in items) {
-                                if (item.id != null) controller.selectedTransactionIds.add(item.id!);
-                              }
-                            } else {
-                              for (var item in items) {
-                                if (item.id != null) controller.selectedTransactionIds.remove(item.id!);
-                              }
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text('Select All', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
-                    ],
                   ),
                 );
               }),
-              const Spacer(),
-              _buildMetricChip(context, 'Wt: ${totalWt.toStringAsFixed(0)} kg', Icons.scale_outlined),
-              const SizedBox(width: 8),
-              _buildMetricChip(context, 'Vol: ${totalVol.toStringAsFixed(0)} cft', Icons.view_in_ar_outlined),
+
+              const SizedBox(width: 6),
+
+              // Scan Button (Camera Scanner)
+              Material(
+                color: const Color(0xFF16A34A),
+                borderRadius: BorderRadius.circular(8),
+                child: InkWell(
+                  onTap: () => HubLoadingScannerSheet.show(
+                    context: context,
+                    controller: controller,
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    alignment: Alignment.center,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.qr_code_scanner, size: 18, color: Colors.white),
+                        SizedBox(width: 4),
+                        Text(
+                          'Scan',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
 
-        // Items or Empty State
-        items.isEmpty
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 76,
-                        height: 76,
-                        decoration: BoxDecoration(
-                          color: theme.primaryColor.withValues(alpha: 0.08),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          isNoTrip ? Icons.alt_route_rounded : Icons.inbox_outlined,
-                          size: 38,
-                          color: theme.primaryColor,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        isNoTrip ? 'No Trip Selected' : 'No Items Found',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF1E293B),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        isNoTrip
-                            ? 'Please select an active trip from the filter to view eligible items and start loading.'
-                            : 'There are no items found for this trip. Try searching another GHU or select a different trip.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey.shade600,
-                          height: 1.4,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      if (isNoTrip)
-                        ElevatedButton.icon(
-                          onPressed: () => _showFilterDialog(context),
-                          icon: const Icon(Icons.tune_rounded, size: 18),
-                          label: const Text('Select Trip'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: theme.primaryColor,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                    ],
+        const SizedBox(height: 10),
+
+        // Consignments List (Cards matching Image 2)
+        Expanded(
+          child: items.isEmpty
+              ? SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: _buildEmptyPlaceholder(
+                    title: 'No Eligible Consignments',
+                    subtitle: controller.searchFilter.value.isNotEmpty
+                        ? 'No items match your search "${controller.searchFilter.value}"'
+                        : 'All consignments are scanned or none received for this branch.',
+                    icon: Icons.inventory_2_outlined,
                   ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 80),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    return Obx(() {
+                      final isChecked = controller.selectedEligibleIds.contains(item.id);
+                      return _buildConsignmentCard(
+                        context,
+                        item: item,
+                        isChecked: isChecked,
+                        onCheckboxChanged: () => controller.toggleEligibleSelection(item.id),
+                        isEligible: true,
+                      );
+                    });
+                  },
                 ),
-              )
-            : ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: items.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 12),
-                itemBuilder: (context, index) => _buildMobileCard(context, items[index], isEligible),
-              ),
+        ),
       ],
     );
   }
 
-  Widget _buildMobileCard(BuildContext context, HubLoadingTransaction item, bool isEligible) {
+  // Tab 1: Scanned Section
+  Widget _buildScannedSection(BuildContext context) {
+    final items = controller.filteredScannedItems;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Search Bar using CustomTextField
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller.packageSearchController,
+          builder: (context, value, child) {
+            return CustomTextField(
+              controller: controller.packageSearchController,
+              hintText: 'Search Scanned GHU / CN Number',
+              textInputAction: TextInputAction.search,
+              prefixIcon: const Icon(Icons.search, size: 20, color: Colors.grey),
+              suffixIcon: value.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, size: 18, color: Colors.grey),
+                      splashRadius: 16,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                      onPressed: () {
+                        controller.packageSearchController.clear();
+                        controller.searchFilter.value = '';
+                      },
+                    )
+                  : null,
+              onChanged: (val) => controller.searchFilter.value = val,
+            );
+          },
+        ),
+
+        const SizedBox(height: 10),
+
+        // Scanned List (Cards matching Image 2)
+        Expanded(
+          child: items.isEmpty
+              ? SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: _buildEmptyPlaceholder(
+                    title: 'No Scanned Consignments',
+                    subtitle: controller.searchFilter.value.isNotEmpty
+                        ? 'No items match your search "${controller.searchFilter.value}"'
+                        : 'Scan consignments from the Eligible tab or use camera scanner.',
+                    icon: Icons.qr_code_scanner,
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 80),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    return Obx(() {
+                      final isChecked = controller.selectedScannedIds.contains(item.id);
+                      return _buildConsignmentCard(
+                        context,
+                        item: item,
+                        isChecked: isChecked,
+                        onCheckboxChanged: () => controller.toggleScannedSelection(item.id),
+                        isEligible: false,
+                      );
+                    });
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  // Consignment Card styled to match Image 2
+  Widget _buildConsignmentCard(
+    BuildContext context, {
+    required HubLoadingTransaction item,
+    required bool isChecked,
+    required VoidCallback onCheckboxChanged,
+    required bool isEligible,
+  }) {
     final theme = Theme.of(context);
+    final wt = (item.weight ?? item.parentTotalWeight ?? 0).toDouble();
+    final vol = (item.volume ?? item.parentTotalVolume ?? 0).toDouble();
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isChecked ? theme.primaryColor : Colors.grey.shade200,
+          width: isChecked ? 1.5 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 4,
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 6,
             offset: const Offset(0, 2),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Obx(() => SizedBox(
-                    height: 24,
-                    width: 24,
-                    child: Checkbox(
-                      value: controller.selectedTransactionIds.contains(item.id),
-                      onChanged: (_) => controller.toggleSelection(item.id!),
-                    ),
-                  )),
-              const SizedBox(width: 8),
-              Text(item.docNumber ?? '-', style: theme.textTheme.titleSmall?.copyWith(color: Colors.blue.shade800, fontWeight: FontWeight.bold)),
-              const Spacer(),
-              _statusBadge(context, item.status),
-            ],
-          ),
-          const Divider(height: 20),
-          _cardRow('GHU No', item.packageNumber ?? '-'),
-          _cardRow('Customer', item.customerName ?? '-'),
-          _cardRow('Consignor', item.consignorName ?? '-'),
-          _cardRow('Consignee', item.consigneeName ?? '-'),
-          Row(
-            children: [
-              Expanded(child: _cardRow('Source Branch', item.sourceBranchName ?? '-')),
-              Expanded(child: _cardRow('Destination Branch', item.destinationBranchName ?? '-')),
-            ],
-          ),
-          Row(
-            children: [
-              Expanded(child: _cardRow('Packages', item.totalPackages?.toString() ?? '-')),
-              Expanded(child: _cardRow('Branch', item.branchName ?? '-')),
-            ],
-          ),
-          Row(
-            children: [
-              Expanded(child: _cardRow('Wt', item.weight?.toString() ?? '0')),
-              Expanded(child: _cardRow('Vol', item.volume?.toString() ?? '0')),
-            ],
-          ),
-          _cardRow('Next Location', item.nextLocationName ?? '-'),
-          Row(
-            children: [
-              Expanded(child: _cardRow('Damage', item.damage == true ? 'Yes' : 'No')),
-            ],
-          ),
-          if (item.damage == true)
-            _cardRow('Damage Remarks', item.damageRemarks ?? '-'),
-          
-          if (isEligible) ...[
-            const SizedBox(height: 12),
-            Obx(() {
-              final isMatched = controller.matchedPackages.containsKey(item.id);
-              return Row(
-                children: [
-                  Expanded(
-                    child: CustomButton(
-                      text: isMatched ? 'Matched' : 'Scan',
-                      onPressed: () => _openScanner(context, item),
-                      height: 50,
-                      gradient: isMatched
-                          ? LinearGradient(
-                              colors: [
-                                Colors.green.shade400,
-                                Colors.green.shade600,
-                                Colors.green.shade800,
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            )
-                          : LinearGradient(
-                              colors: [
-                                Color.alphaBlend(Colors.white.withValues(alpha: 0.35), theme.primaryColor),
-                                Color.alphaBlend(Colors.white.withValues(alpha: 0.10), theme.primaryColor),
-                                Color.alphaBlend(Colors.black.withValues(alpha: 0.18), theme.primaryColor),
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onCheckboxChanged,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1) Top Line: CN: <Number> [Badge] (Left) & BR: <Branch/Booking> + Checkbox (Right)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'CN: ${item.docNumber ?? "N/A"}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: theme.primaryColor,
                             ),
-                      textColor: Colors.white,
-                      icon: isMatched ? Icons.check_circle : Icons.qr_code_scanner,
-                    ),
-                  ),
-                  if (isMatched) ...[
-                    const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: () => controller.matchedPackages.remove(item.id),
-                      icon: const Icon(Icons.refresh, color: Colors.orange),
-                      tooltip: 'Reset Match',
-                    ),
-                  ],
-                ],
-              );
-            }),
-          ] else if (item.scan == true && item.damage == false) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: CustomButton(
-                text: 'Mark Damage',
-                onPressed: () => _showDamageDialog(context, item),
-                height: 50,
-                gradient: LinearGradient(
-                  colors: [
-                    Color.alphaBlend(Colors.white.withValues(alpha: 0.35), theme.primaryColor),
-                    Color.alphaBlend(Colors.white.withValues(alpha: 0.10), theme.primaryColor),
-                    Color.alphaBlend(Colors.black.withValues(alpha: 0.18), theme.primaryColor),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                textColor: Colors.white,
-                icon: Icons.report_problem_outlined,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  void _showDamageDialog(BuildContext context, HubLoadingTransaction item) {
-    final theme = Theme.of(context);
-    final remarkController = TextEditingController();
-    RxString damageType = 'Package'.obs;
-    RxString severity = 'Minor'.obs;
-
-    Get.dialog(
-      Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Mark Damage', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 16),
-              _dialogRow('Doc Number', item.docNumber ?? '-'),
-              _dialogRow('Package Number', item.packageNumber ?? '-'),
-              const Divider(height: 24),
-              const Text('Damage Type', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              Obx(() => Row(
-                    children: [
-                      Radio<String>(
-                        value: 'Package',
-                        groupValue: damageType.value,
-                        onChanged: (v) => damageType.value = v!,
-                      ),
-                      const Text('Package'),
-                      const SizedBox(width: 20),
-                      Radio<String>(
-                        value: 'CN',
-                        groupValue: damageType.value,
-                        onChanged: (v) => damageType.value = v!,
-                      ),
-                      const Text('CN'),
-                    ],
-                  )),
-              const SizedBox(height: 12),
-              const Text('Damage Severity', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              Obx(() => Row(
-                    children: [
-                      Radio<String>(
-                        value: 'Minor',
-                        groupValue: severity.value,
-                        onChanged: (v) => severity.value = v!,
-                      ),
-                      const Text('Minor'),
-                      const SizedBox(width: 20),
-                      Radio<String>(
-                        value: 'Major',
-                        groupValue: severity.value,
-                        onChanged: (v) => severity.value = v!,
-                      ),
-                      const Text('Major'),
-                    ],
-                  )),
-              const SizedBox(height: 16),
-              const Text('Damage Remark', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              const SizedBox(height: 8),
-              CustomTextField(
-                controller: remarkController,
-                hintText: 'Enter remarks here...',
-                maxLines: 3,
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Get.back(),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-                        side: BorderSide(color: theme.primaryColor),
-                      ),
-                      child: Text('Cancel', style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: CustomButton(
-                      text: 'Confirm',
-                      onPressed: () {
-                        if (remarkController.text.trim().isEmpty) {
-                          Get.snackbar('Alert', 'Please enter remarks', backgroundColor: Colors.orange.withValues(alpha: 0.1));
-                          return;
-                        }
-                        controller.submitDamage(
-                          docNumber: item.docNumber ?? '',
-                          packageNumber: item.packageNumber ?? '',
-                          type: damageType.value,
-                          severity: severity.value,
-                          remark: remarkController.text.trim(),
-                        );
-                      },
-                      height: 50,
-                      gradient: LinearGradient(
-                        colors: [
-                          Color.alphaBlend(Colors.white.withValues(alpha: 0.35), theme.primaryColor),
-                          Color.alphaBlend(Colors.white.withValues(alpha: 0.10), theme.primaryColor),
-                          Color.alphaBlend(Colors.black.withValues(alpha: 0.18), theme.primaryColor),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEEF2FF), // Light blue
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: const Color(0xFF93C5FD),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: Text(
+                                item.packageNumber?.isNotEmpty == true
+                                    ? item.packageNumber!
+                                    : (isEligible ? 'Eligible' : 'Current Trip'),
+                                style: const TextStyle(
+                                  color: Color(0xFF2563EB),
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
                         ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
                       ),
-                      textColor: Colors.white,
                     ),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 8),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 130),
+                          child: Text(
+                            'BR: ${item.branchName ?? item.sourceBranchName ?? item.docNumber ?? "N/A"}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: theme.primaryColor,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (isEligible)
+                          InkWell(
+                            onTap: () {
+                              if (item.packageNumber != null) {
+                                controller.scanByBarcode(item.packageNumber!);
+                              } else if (item.docNumber != null) {
+                                controller.scanByBarcode(item.docNumber!);
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              margin: const EdgeInsets.only(right: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.green.shade50,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: Colors.green.shade300),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.qr_code_scanner, size: 12, color: Colors.green.shade700),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    'Scan',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.green.shade700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: Checkbox(
+                            value: isChecked,
+                            activeColor: theme.primaryColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            side: BorderSide(color: Colors.grey.shade400, width: 1.5),
+                            onChanged: (_) => onCheckboxChanged(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 8),
+
+                // 2) Second Line: Route (Pin Origin → Destination)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 14,
+                            color: Colors.grey.shade500,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              item.consignorAddress ??
+                                  item.consignorName ??
+                                  item.sourceBranchName ??
+                                  'Origin',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey.shade700,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        '→',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade400,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 5,
+                      child: Text(
+                        item.destinationBranchName ??
+                            item.nextLocationName ??
+                            'Destination',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey.shade700,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        textAlign: TextAlign.right,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 8),
+
+                const Divider(
+                  height: 1,
+                  thickness: 0.5,
+                  color: Color(0xFFEEEEEE),
+                ),
+                const SizedBox(height: 8),
+
+                // 3) Bottom Line: Weight & Volume (Left) & Badges (Right: COMMERCIAL, ROAD, PICKUP)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        _buildCompactMetric(
+                          Icons.scale_outlined,
+                          _formatWeight(wt),
+                        ),
+                        const SizedBox(width: 12),
+                        _buildCompactMetric(
+                          Icons.view_in_ar_outlined,
+                          _formatVolume(vol),
+                        ),
+                      ],
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Commercial / CN Type Badge
+                            _buildBadge(
+                              text: item.docType ?? 'COMMERCIAL',
+                              bgColor: const Color(0xFFEEF2FF),
+                              textColor: const Color(0xFF3730A3),
+                            ),
+                            const SizedBox(width: 6),
+
+                            // Mode Badge: ROAD
+                            _buildBadge(
+                              text: 'ROAD',
+                              bgColor: const Color(0xFFFEF3C7),
+                              textColor: const Color(0xFFD97706),
+                            ),
+                            const SizedBox(width: 6),
+
+                            // Leg Behavior Badge: PICKUP
+                            _buildBadge(
+                              text: 'PICKUP',
+                              bgColor: const Color(0xFFE0F2FE),
+                              textColor: const Color(0xFF0284C7),
+                            ),
+
+                            // Damaged tag if applicable
+                            if (item.damage) ...[
+                              const SizedBox(width: 6),
+                              _buildBadge(
+                                text: 'DAMAGED',
+                                bgColor: const Color(0xFFFEE2E2),
+                                textColor: const Color(0xFFDC2626),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _dialogRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text('$label:', style: const TextStyle(color: Colors.grey, fontSize: 14)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-        ],
+  Widget _buildCompactMetric(IconData icon, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: Colors.grey.shade600),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: Colors.grey.shade800,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBadge({
+    required String text,
+    required Color bgColor,
+    required Color textColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          color: textColor,
+          fontSize: 9.5,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 0.3,
+        ),
       ),
     );
   }
 
-  void _openScanner(BuildContext context, HubLoadingTransaction item) async {
-    final result = await Get.to(() => const ScannerScreen());
-    if (result != null && result is String) {
-      String scannedCode = result.trim();
-      String expectedCode = (item.packageNumber ?? '').trim();
-
-      if (scannedCode == expectedCode) {
-        controller.matchedPackages[item.id!] = scannedCode;
-        if (!controller.selectedTransactionIds.contains(item.id)) {
-          controller.toggleSelection(item.id!);
-        }
-        Get.snackbar(
-          'Matched',
-          'Package $scannedCode matched.',
-          backgroundColor: Colors.green.withValues(alpha: 0.1),
-        );
-      } else {
-        Get.snackbar(
-          'Mismatch',
-          'Wrong Package Scanned!\nExpected: "$expectedCode"\nScanned: "$scannedCode"',
-          backgroundColor: Colors.red.withValues(alpha: 0.1),
-          duration: const Duration(seconds: 4),
-        );
-      }
+  String _formatWeight(double wt) {
+    if (wt >= 1000) {
+      return '${(wt / 1000).toStringAsFixed(3)} Ton';
     }
+    return '${wt.toStringAsFixed(1)} kg';
   }
 
-  Widget _cardRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: RichText(
-        text: TextSpan(
-          text: '$label: ',
-          style: const TextStyle(color: Colors.grey, fontSize: 13),
-          children: [
-            TextSpan(
-              text: value,
-              style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w500),
-            ),
-          ],
-        ),
-      ),
-    );
+  String _formatVolume(double vol) {
+    return '${vol.toStringAsFixed(1)} CFT';
   }
 
-  Widget _buildMetricChip(BuildContext context, String text, IconData icon) {
-    final theme = Theme.of(context);
+  Widget _buildEmptyPlaceholder({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
       decoration: BoxDecoration(
-        color: theme.primaryColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: theme.primaryColor.withValues(alpha: 0.15)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Column(
         children: [
-          Icon(icon, size: 13, color: theme.primaryColor),
-          const SizedBox(width: 4),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 40, color: Colors.grey.shade400),
+          ),
+          const SizedBox(height: 14),
           Text(
-            text,
-            style: TextStyle(
-              fontSize: 11,
+            title,
+            style: const TextStyle(
+              fontSize: 15,
               fontWeight: FontWeight.bold,
-              color: theme.primaryColor,
+              color: Colors.black87,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.grey.shade600,
             ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _statusBadge(BuildContext context, String status) {
-    Color color = Colors.green;
-    if (status == 'Damaged') color = Colors.red;
-    if (status == 'Eligible') color = Colors.orange;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Text(status, textAlign: TextAlign.center, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
     );
   }
 }

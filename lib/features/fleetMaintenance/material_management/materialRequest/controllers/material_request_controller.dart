@@ -235,8 +235,7 @@ class MaterialRequestController extends GetxController with PaginationMixin<Mate
         Get.back();
         refreshList();
         final successMsg = response['message']?.toString() ?? (isFinal ? 'Material Request submitted successfully.' : 'Material Request saved successfully.');
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showSuccess(successMsg);
+        SnackbarHelper.showSuccess(successMsg, title: "Success");
         return true;
       } else {
         final msg = response?['message'] ?? 'Failed to save material request';

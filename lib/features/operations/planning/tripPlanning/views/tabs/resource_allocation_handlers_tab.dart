@@ -486,201 +486,155 @@ class _ResourceAllocationHandlersTabState extends State<ResourceAllocationHandle
           builder: (context, setDetailsState) {
             final filledCount = tempDetails.where((d) => d.employeeId != null).length;
 
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              titlePadding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              actionsPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              title: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
+            return CommonFormDialog(
+              title: 'Handler Details',
+              badgeText: 'Max: ${entry.count ?? 0}',
+              showCloseIcon: true,
+              onClose: () => Navigator.pop(context),
+              showCloseButton: true,
+              closeButtonText: 'Cancel',
+              onCloseButton: () => Navigator.pop(context),
+              showSaveButton: false,
+              showSaveAndCloseButton: true,
+              saveAndCloseButtonText: 'Done',
+              onSaveAndClose: () {
+                bool hasError = false;
+                for (var d in tempDetails) {
+                  if (d.employeeId == null) {
+                    hasError = true;
+                  }
+                }
+                if (hasError) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Please select Handler Names for all slots')),
+                  );
+                  return;
+                }
+
+                setState(() {
+                  entry.details = tempDetails;
+                });
+                widget.onEntriesChanged();
+                Navigator.pop(context);
+              },
+              children: [
+                const SizedBox(height: 6),
+                Text(
+                  '$filledCount slot(s) pre-filled - select handlers below.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.green.shade800,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...List.generate(tempDetails.length, (rowIndex) {
+                  final detail = tempDetails[rowIndex];
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Handler Details',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '# ${rowIndex + 1}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: Colors.purple.shade700,
+                              ),
+                            ),
+                            if (detail.employeeId != null)
+                              IconButton(
+                                onPressed: () {
+                                  setDetailsState(() {
+                                    detail.employeeId = null;
+                                    detail.employeeData = null;
+                                    detail.employeeCode = null;
+                                    detail.contactNumber = null;
+                                  });
+                                },
+                                icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
+                                constraints: const BoxConstraints(),
+                                padding: EdgeInsets.zero,
+                              ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Add up to ${entry.count ?? 0} handler(s) for this row',
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                        const SizedBox(height: 10),
+
+                        // HANDLER NAME *
+                        LazyMockupSearchableDropdown<String>(
+                          label: 'Handler Name *',
+                          hint: 'Select Handler',
+                          value: detail.employeeId,
+                          selectedOptionData: detail.employeeData,
+                          endpoint: Endpoints.searchEmployee(),
+                          optionLabel: 'nameCode',
+                          optionValue: 'id',
+                          labelField: 'nameCode',
+                          payload: {
+                            "sortOrder": "asc",
+                            "sortBy": "nameCode",
+                            "page": 1,
+                            "limit": 10,
+                            "select": {
+                              "id": true,
+                              "nameCode": true,
+                              "fullName": true,
+                              "employeeCode": true,
+                              "phoneNumber": true,
+                              "roleId": true
+                            },
+                            "filters": {
+                              "roleId": {
+                                "equals": entry.roleId ?? ""
+                              }
+                            }
+                          },
+                          onChanged: (val) {
+                            setDetailsState(() {
+                              detail.employeeId = val;
+                              detail.employeeData = null;
+                            });
+                          },
+                          onOptionSelected: (emp) {
+                            setDetailsState(() {
+                              detail.employeeData = emp;
+                              detail.employeeCode = emp['employeeCode'];
+                              detail.contactNumber = emp['phoneNumber'];
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 12),
+
+                        // EMPLOYEE ID (disabled)
+                        CustomTextField(
+                          label: 'Employee ID',
+                          hintText: 'Auto filled',
+                          readOnly: true,
+                          controller: TextEditingController(text: detail.employeeCode ?? ''),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // CONTACT (disabled)
+                        CustomTextField(
+                          label: 'Contact',
+                          hintText: 'Auto filled',
+                          readOnly: true,
+                          controller: TextEditingController(text: detail.contactNumber ?? ''),
                         ),
                       ],
                     ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, size: 20),
-                    constraints: const BoxConstraints(),
-                    padding: EdgeInsets.zero,
-                  ),
-                ],
-              ),
-              content: SizedBox(
-                width: MediaQuery.of(context).size.width * 0.95,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.of(context).size.height * 0.7,
-                  ),
-                  child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 6),
-                      Text(
-                        '$filledCount slot(s) pre-filled — select handlers below.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.green.shade800,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ...List.generate(tempDetails.length, (rowIndex) {
-                        final detail = tempDetails[rowIndex];
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 16),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade50,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.grey.shade200),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    '# ${rowIndex + 1}',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                      color: Colors.purple.shade700,
-                                    ),
-                                  ),
-                                  if (detail.employeeId != null)
-                                    IconButton(
-                                      onPressed: () {
-                                        setDetailsState(() {
-                                          detail.employeeId = null;
-                                          detail.employeeData = null;
-                                          detail.employeeCode = null;
-                                          detail.contactNumber = null;
-                                        });
-                                      },
-                                      icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
-                                      constraints: const BoxConstraints(),
-                                      padding: EdgeInsets.zero,
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-
-                              // HANDLER NAME *
-                              LazyMockupSearchableDropdown<String>(
-                                label: 'Handler Name *',
-                                hint: 'Select Handler',
-                                value: detail.employeeId,
-                                selectedOptionData: detail.employeeData,
-                                endpoint: Endpoints.searchEmployee(),
-                                optionLabel: 'nameCode',
-                                optionValue: 'id',
-                                labelField: 'nameCode',
-                                payload: {
-                                  "sortOrder": "asc",
-                                  "sortBy": "nameCode",
-                                  "page": 1,
-                                  "limit": 10,
-                                  "select": {
-                                    "id": true,
-                                    "nameCode": true,
-                                    "fullName": true,
-                                    "employeeCode": true,
-                                    "phoneNumber": true,
-                                    "roleId": true
-                                  },
-                                  "filters": {
-                                    "roleId": {
-                                      "equals": entry.roleId ?? ""
-                                    }
-                                  }
-                                },
-                                onChanged: (val) {
-                                  setDetailsState(() {
-                                    detail.employeeId = val;
-                                    detail.employeeData = null;
-                                  });
-                                },
-                                onOptionSelected: (emp) {
-                                  setDetailsState(() {
-                                    detail.employeeData = emp;
-                                    detail.employeeCode = emp['employeeCode'];
-                                    detail.contactNumber = emp['phoneNumber'];
-                                  });
-                                },
-                              ),
-                              const SizedBox(height: 12),
-
-                              // EMPLOYEE ID (disabled)
-                              CustomTextField(
-                                label: 'Employee ID',
-                                hintText: 'Auto filled',
-                                readOnly: true,
-                                controller: TextEditingController(text: detail.employeeCode ?? ''),
-                              ),
-                              const SizedBox(height: 12),
-
-                              // CONTACT (disabled)
-                              CustomTextField(
-                                label: 'Contact',
-                                hintText: 'Auto filled',
-                                readOnly: true,
-                                controller: TextEditingController(text: detail.contactNumber ?? ''),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-              ),
-              ),
-              actions: [
-                OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    bool hasError = false;
-                    for (var d in tempDetails) {
-                      if (d.employeeId == null) {
-                        hasError = true;
-                      }
-                    }
-                    if (hasError) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Please select Handler Names for all slots')),
-                      );
-                      return;
-                    }
-
-                    setState(() {
-                      entry.details = tempDetails;
-                    });
-                    widget.onEntriesChanged();
-                    Navigator.pop(context);
-                  },
-                  child: const Text('Done'),
-                ),
+                  );
+                }),
               ],
             );
           },
@@ -688,7 +642,6 @@ class _ResourceAllocationHandlersTabState extends State<ResourceAllocationHandle
       },
     );
   }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -971,10 +924,11 @@ class _ResourceAllocationHandlersTabState extends State<ResourceAllocationHandle
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        if (widget.selectedOwnership == 'Own') ...[
+                          const SizedBox(height: 12),
 
-                        // Action Button: Handler Details Badge
-                        Builder(
+                          // Action Button: Handler Details Badge
+                          Builder(
                           builder: (context) {
                             final totalCount = entry.count ?? 0;
                             final filledCount = entry.details.where((d) => d.employeeId != null).length;
@@ -1035,6 +989,7 @@ class _ResourceAllocationHandlersTabState extends State<ResourceAllocationHandle
                             );
                           },
                         ),
+                        ],
                       ],
                     ),
                   );

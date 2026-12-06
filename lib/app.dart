@@ -8,6 +8,7 @@ import 'core/widgets/banners/location_warning_banner.dart';
 
 class MyApp extends StatelessWidget {
   final Locale? initialLocale;
+  final Map<String, String> initialCachedLabels;
   final ThemeMode initialThemeMode;
   final double initialFontSizeMultiplier;
   final String? initialRoute;
@@ -15,6 +16,7 @@ class MyApp extends StatelessWidget {
   const MyApp({
     super.key,
     this.initialLocale,
+    this.initialCachedLabels = const {},
     this.initialThemeMode = ThemeMode.system,
     this.initialFontSizeMultiplier = 1.0,
     this.initialRoute,
@@ -33,7 +35,10 @@ class MyApp extends StatelessWidget {
       initialRoute: initialRoute ?? AppPages.initial,
       getPages: AppPages.routes,
       debugShowCheckedModeBanner: false,
-      translations: AppTranslations(),
+      translations: AppTranslations(
+        initialLangCode: initialLocale?.languageCode ?? 'en',
+        initialCachedLabels: initialCachedLabels,
+      ),
       locale: initialLocale ?? const Locale('en'),
       fallbackLocale: const Locale('en'),
       builder: (context, child) {

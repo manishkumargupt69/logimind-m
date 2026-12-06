@@ -1,4 +1,8 @@
+import 'dart:convert';
 import 'dart:developer';
+import 'dart:io';
+import 'package:transportation/core/utils/id_utils.dart';
+import 'package:http_parser/http_parser.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:transportation/core/mixins/pagination_mixin.dart';
@@ -249,6 +253,33 @@ class CnRepository {
     }
   }
 
+  /// Fetches POD details & attachments for a Consignment Note (CN).
+  Future<Map<String, dynamic>?> fetchCnPodDetails(String cnId) async {
+    try {
+      final response = await _apiService.postJson(
+        Endpoints.detailsGc(cnId),
+        {
+          "select": {
+            "attachments": true,
+            "gcNumber": true,
+            "gcDate": true,
+          }
+        },
+      );
+      if (response is Map && (response['status'] == 'success' || response['success'] == true)) {
+        final rawData = response['data'];
+        final data = (rawData is Map && rawData['data'] is Map)
+            ? rawData['data'] as Map<String, dynamic>
+            : (rawData is Map ? rawData as Map<String, dynamic> : <String, dynamic>{});
+        return data;
+      }
+    } catch (e) {
+      log('CnRepository.fetchCnPodDetails error: $e');
+      rethrow;
+    }
+    return null;
+  }
+
   /// Fetches booking jobs associated with a CN for Add Trip.
   Future<List<TripBookingJob>> fetchJobsForCn(String cnId) async {
     try {
@@ -269,5 +300,91 @@ class CnRepository {
       rethrow;
     }
     return [];
+  }
+
+  /// Saves POD for a Consignment Note (CN).
+  Future<({bool isSuccess, String message})> saveCnPod({
+    required String cnId,
+    required String cnNumber,
+    required bool podOk,
+    required String remarks,
+    required String documentType,
+    required String documentNumber,
+    required String description,
+    required List<File> files,
+  }) async {
+    try {
+      final filesMetaList = <Map<String, dynamic>>[];
+      final multipartFiles = <MultipartFilePath>[];
+
+      for (int i = 0; i < files.length; i++) {
+        final file = files[i];
+        final uniqueId = IdUtils.generate19CharId();
+        final rawFileName = file.path.split(Platform.pathSeparator).last;
+
+        filesMetaList.add({
+          "uniqueId": uniqueId,
+          "cnId": cnId,
+          "cnNumber": cnNumber,
+          "documentType": documentType,
+          "documentNumber": documentNumber,
+          "description": description,
+        });
+
+        final ext = rawFileName.split('.').last.toLowerCase();
+        MediaType? mediaType;
+        if (ext == 'jpg' || ext == 'jpeg') {
+          mediaType = MediaType('image', 'jpeg');
+        } else if (ext == 'png') {
+          mediaType = MediaType('image', 'png');
+        } else if (ext == 'pdf') {
+          mediaType = MediaType('application', 'pdf');
+        }
+
+        multipartFiles.add(
+          MultipartFilePath(
+            field: 'files',
+            path: file.path,
+            filename: rawFileName,
+            contentType: mediaType,
+          ),
+        );
+      }
+
+      final dataMap = {
+        "cnId": cnId,
+        "cnNumber": cnNumber,
+        "podStatus": podOk ? "OK" : "NOT OK",
+        "remarks": remarks,
+      };
+
+      final fields = <String, String>{
+        "filesMeta": jsonEncode(filesMetaList),
+        "data": jsonEncode(dataMap),
+      };
+
+      final uri = Endpoints.saveCnPod();
+      final response = await _apiService.postMultipartFromPaths(
+        uri,
+        fields: fields,
+        files: multipartFiles,
+      );
+
+      if (response is Map &&
+          (response['success'] == true ||
+              response['status'] == 'success' ||
+              response['statusCode'] == 200 ||
+              response['code'] == 200 ||
+              response['data'] != null)) {
+        final msg = response['message']?.toString() ?? 'CN POD status updated successfully.';
+        return (isSuccess: true, message: msg);
+      } else {
+        final msg = (response is Map ? response['message'] : null) ?? 'Failed to update CN POD status.';
+        return (isSuccess: false, message: msg.toString());
+      }
+    } catch (e) {
+      log('CnRepository.saveCnPod error: $e');
+      return (isSuccess: false, message: 'Error updating CN POD: $e');
+    }
   }
 }

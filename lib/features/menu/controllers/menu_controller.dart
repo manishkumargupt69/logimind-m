@@ -8,6 +8,7 @@ import 'package:transportation/features/menu/models/menu_response.dart';
 import 'package:transportation/core/models/user_data.dart';
 import 'package:transportation/core/utils/local_storage/storage_helper.dart';
 import 'package:transportation/core/widgets/dialogs/common_dialog.dart';
+import 'package:transportation/core/utils/language_refresh_actions.dart';
 
 class RoleOption {
   final String roleName;
@@ -84,6 +85,21 @@ class MenuController extends GetxController {
 
   // Observable list of menu items
   final RxList<MenuComponent> menuItems = <MenuComponent>[].obs;
+  // Localized menu display names keyed by component id ({id: translatedName})
+  final RxMap<String, String> localizedNames = <String, String>{}.obs;
+
+  /// Returns the localized display label for [item] from backend localizedNames,
+  /// falling back to its [MenuComponent.componentName].
+  String getDisplayName(MenuComponent item) {
+    final id = item.id;
+    if (id != null && id.isNotEmpty) {
+      final translated = localizedNames[id];
+      if (translated != null && translated.trim().isNotEmpty) {
+        return translated;
+      }
+    }
+    return item.componentName ?? '';
+  }
   final RxBool isLoading = false.obs;
   // Search controller and query state
   final TextEditingController searchController = TextEditingController();
@@ -127,12 +143,13 @@ class MenuController extends GetxController {
   void _searchRecursive(List<MenuComponent> items, String query, List<MenuComponent> results) {
     for (var item in items) {
       final name = item.componentName?.toLowerCase() ?? '';
+      final localized = getDisplayName(item).toLowerCase();
       final hasRoute = (item.mobileRouteLink != null && item.mobileRouteLink!.isNotEmpty) ||
           (item.routeLink != null && item.routeLink!.isNotEmpty);
       final hasChildren = item.children != null && item.children!.isNotEmpty;
 
       // Only add to search results if it is a clickable leaf page (has route and NO children)
-      if (name.contains(query) && hasRoute && !hasChildren) {
+      if ((name.contains(query) || localized.contains(query)) && hasRoute && !hasChildren) {
         results.add(item);
       }
 
@@ -149,10 +166,22 @@ class MenuController extends GetxController {
   }
 
   Future<void> _loadFromStorage() async {
+    final savedLang = await StorageHelper.getLanguage() ?? 'en';
+    final cachedNames = await StorageHelper.getLocalizedMenuNames(savedLang);
+    if (cachedNames.isNotEmpty) {
+      localizedNames.assignAll(cachedNames);
+    } else if (savedLang == 'en') {
+      localizedNames.clear();
+    }
+
     final savedMenu = await StorageHelper.getRoleComponent();
     if (savedMenu.isNotEmpty) {
       menuItems.assignAll(savedMenu);
     }
+  }
+
+  Future<void> fetchMenu() async {
+    await _loadInitialMenu();
   }
 
   Future<void> _loadInitialMenu() async {
@@ -278,6 +307,10 @@ class MenuController extends GetxController {
           if (userRole.value.isNotEmpty) {
             await StorageHelper.saveSelectedRole(userRole.value);
           }
+
+          // Sync localized menu labels & uiLabels for active language without blocking role switch
+          final savedLang = await StorageHelper.getLanguage() ?? 'en';
+          LanguageRefreshActions.refresh(savedLang);
         }
       } else {
         showCommonDialog(

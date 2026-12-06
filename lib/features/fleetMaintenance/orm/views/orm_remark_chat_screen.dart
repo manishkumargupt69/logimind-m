@@ -43,9 +43,9 @@ class OrmRemarkChatScreen extends StatelessWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'ORM Remarks & History',
-              style: TextStyle(
+            Text(
+              'orm.remarksAndHistory'.tr,
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: Color(0xFF0F172A),
@@ -65,7 +65,7 @@ class OrmRemarkChatScreen extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Refresh',
+            tooltip: 'common.refresh'.tr,
             onPressed: () => controller.fetchRemarks(),
           ),
           const SizedBox(width: 4),
@@ -105,9 +105,9 @@ class OrmRemarkChatScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        const Text(
-                          'No Remarks Yet',
-                          style: TextStyle(
+                        Text(
+                          'orm.noRemarksYet'.tr,
+                          style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFF1E293B),
@@ -115,7 +115,7 @@ class OrmRemarkChatScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Send a message, voice note, or attach repair bills below.',
+                          'orm.sendRemarkDesc'.tr,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12.5,
@@ -1438,7 +1438,7 @@ class OrmRemarkChatScreen extends StatelessWidget {
                         color: primaryColor,
                         size: 24,
                       ),
-                      tooltip: 'Attach Document / Photo',
+                      tooltip: 'orm.attachDocOrPhoto'.tr,
                       onPressed: sending
                           ? null
                           : () => _showAttachmentPickerSheet(
@@ -1455,16 +1455,16 @@ class OrmRemarkChatScreen extends StatelessWidget {
                           fontSize: 14.5,
                           color: Color(0xFF0F172A),
                         ),
-                        decoration: const InputDecoration(
-                          hintText: 'Type a remark...',
-                          hintStyle: TextStyle(
+                        decoration: InputDecoration(
+                          hintText: 'orm.typeRemarkHint'.tr,
+                          hintStyle: const TextStyle(
                             fontSize: 14.5,
                             color: Color(0xFF94A3B8),
                           ),
                           border: InputBorder.none,
                           isDense: true,
                           contentPadding:
-                              EdgeInsets.symmetric(vertical: 10),
+                              const EdgeInsets.symmetric(vertical: 10),
                         ),
                       ),
                     ),
@@ -1475,7 +1475,7 @@ class OrmRemarkChatScreen extends StatelessWidget {
                         color: primaryColor,
                         size: 22,
                       ),
-                      tooltip: 'Take Photo',
+                      tooltip: 'orm.takePhoto'.tr,
                       onPressed: sending
                           ? null
                           : () => controller.pickFromCamera(),
@@ -1579,9 +1579,10 @@ class OrmRemarkChatScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Attach Document / Image',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                Text(
+                  'orm.attachDocOrPhoto'.tr,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -1590,7 +1591,7 @@ class OrmRemarkChatScreen extends StatelessWidget {
                     _buildPickerItem(
                       icon: Icons.camera_alt_rounded,
                       color: const Color(0xFF0284C7),
-                      label: 'Camera',
+                      label: 'orm.camera'.tr,
                       onTap: () {
                         Navigator.pop(ctx);
                         controller.pickFromCamera();
@@ -1599,7 +1600,7 @@ class OrmRemarkChatScreen extends StatelessWidget {
                     _buildPickerItem(
                       icon: Icons.photo_library_rounded,
                       color: const Color(0xFF16A34A),
-                      label: 'Gallery',
+                      label: 'orm.gallery'.tr,
                       onTap: () {
                         Navigator.pop(ctx);
                         controller.pickFromGallery();
@@ -1608,7 +1609,7 @@ class OrmRemarkChatScreen extends StatelessWidget {
                     _buildPickerItem(
                       icon: Icons.upload_file_rounded,
                       color: const Color(0xFF9333EA),
-                      label: 'Document',
+                      label: 'orm.document'.tr,
                       onTap: () {
                         Navigator.pop(ctx);
                         controller.pickDocument();

@@ -1,5 +1,7 @@
+import 'package:transportation/core/constants/map_constants.dart';
+
 class Endpoints {
-  static const String olaMapsApiKey = String.fromEnvironment('OLA_MAPS_API_KEY');
+  static String get olaMapsApiKey => MapConstants.olaMapsApiKey;
   static const Map<String, String> environments = {
 
     'Dev': 'https://dev.jivonex.com/api',
@@ -262,7 +264,7 @@ class Endpoints {
       Uri.parse('$baseUrl/internalStockTransfer/submit-receipt');
   static Uri hubReceiptTripGcs() => Uri.parse('$baseUrl/hubReceipt/trip-gcs');
   static Uri hubReceiptReceipt() => Uri.parse('$baseUrl/hubReceipt/receipt');
-  static Uri hubCnInvDamage() => Uri.parse('$baseUrl/hubCNInv/Damage');
+  static Uri hubCnInvDamage() => Uri.parse('$baseUrl/hubCNInv/damage');
   static Uri hubCnInvScan() => Uri.parse('$baseUrl/hubCNInv/scan');
   static Uri searchHubCnInv() => Uri.parse('$baseUrl/hubCNInv/search-HubCNInv');
   static Uri hubLoadingLoading() => Uri.parse('$baseUrl/hubLoading/loading');
@@ -327,6 +329,7 @@ class Endpoints {
   static Uri updateDeps(String id) => Uri.parse('$baseUrl/deps/update-deps/$id');
   static Uri saveInvestigation(String id) => Uri.parse('$baseUrl/deps/save-investigation/$id');
   static Uri gcPodStatus(String id) => Uri.parse('$baseUrl/gc/pod-status/$id');
+  static Uri saveCnPod() => Uri.parse('$baseUrl/cn/save-pod');
 
   // Bid Summary
   static Uri bidSummary(String tripId) => Uri.parse('$baseUrl/bid/bid-summary/$tripId');
@@ -389,6 +392,8 @@ class Endpoints {
   static Uri holdMechanicTask(String id) => Uri.parse('$baseUrl/jobSheetMechanics/hold/$id');
   static Uri resumeMechanicTask(String id) => Uri.parse('$baseUrl/jobSheetMechanics/resume/$id');
   static Uri addMechanic()=>Uri.parse('$baseUrl//jobSheetWorkItems/add-mechanic');
+  static Uri mechanicTasks() => Uri.parse('$baseUrl/jobSheetWorkItems/mechanic-tasks');
+  static Uri bulkReassignMechanic() => Uri.parse('$baseUrl/jobSheetWorkItems/bulk-reassign-mechanic');
 
   // Material Issue
   static Uri searchMaterialAgainstJobSheet() => Uri.parse('$baseUrl/materialAgainstJobsheet/search-material-against-jobSheet');
@@ -445,4 +450,5 @@ class Endpoints {
   // Vehicle Tool
   static Uri activeToolsByVehicle() => Uri.parse('$baseUrl/vehicleTool/active-tools-by-vehicle');
   static Uri verifyTools() => Uri.parse('$baseUrl/vehicleTool/verify-tools');
+  static Uri searchBayMaster() => Uri.parse('$baseUrl/bayMaster/search-bayMaster');
 }

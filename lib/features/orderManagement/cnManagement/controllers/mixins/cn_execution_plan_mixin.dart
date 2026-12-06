@@ -18,6 +18,8 @@ mixin CnExecutionPlanMixin on GetxController {
   RxnString get consignor;
   RxnString get consignee;
   List<Map<String, dynamic>> get originalBookingJobs;
+  RxBool get dropByConsignor;
+  RxBool get consigneePickup;
   List<Map<String, dynamic>> buildBookingJobsFromServiceNetwork(
     Map<String, dynamic> networkData,
     String consignorName,
@@ -44,6 +46,14 @@ mixin CnExecutionPlanMixin on GetxController {
     );
     ever<List<String>>(
       selectedSubServices,
+      (_) => rebuildExecutionPlanRows(),
+    );
+    ever<bool>(
+      dropByConsignor,
+      (_) => rebuildExecutionPlanRows(),
+    );
+    ever<bool>(
+      consigneePickup,
       (_) => rebuildExecutionPlanRows(),
     );
   }
@@ -87,21 +97,189 @@ mixin CnExecutionPlanMixin on GetxController {
     return count;
   }
 
+  bool get isFtlSelected {
+    if (selectedSubServices.any((s) => s.toUpperCase().contains('FTL'))) {
+      return true;
+    }
+    if (additionalServices.any((e) => e.subServiceName.toUpperCase().contains('FTL'))) {
+      return true;
+    }
+    final netSub = serviceNetworkResponse.value?['subServiceType']?['name']?.toString() ?? '';
+    if (netSub.toUpperCase().contains('FTL')) {
+      return true;
+    }
+    if (originalBookingJobs.any((j) => (j['subServiceName']?.toString() ?? '').toUpperCase().contains('FTL'))) {
+      return true;
+    }
+    return false;
+  }
+
+  bool isPickupJob(Map<String, dynamic> job) {
+    final leg = job['legBehavior']?.toString().toLowerCase().trim() ?? '';
+    if (leg.contains('pickup') && leg.contains('delivery')) return false;
+    if (leg == 'pickup') return true;
+
+    final jName = (job['jobName'] is Map
+            ? (job['jobName'] as Map)['nameCode']?.toString()
+            : job['jobName']?.toString()) ??
+        '';
+    final lowerName = jName.toLowerCase().trim();
+    if (lowerName.contains('pickup') && lowerName.contains('delivery')) return false;
+    if (lowerName.startsWith('pickup') || lowerName.contains('(job007)')) return true;
+
+    final jNameMap = job['jobNameMap'] ?? (job['jobName'] is Map ? job['jobName'] : null);
+    if (jNameMap is Map) {
+      if (jNameMap['pickup'] == true && jNameMap['delivery'] == true) return false;
+      if (jNameMap['pickup'] == true) return true;
+    }
+
+    return false;
+  }
+
+  bool isDeliveryJob(Map<String, dynamic> job) {
+    final leg = job['legBehavior']?.toString().toLowerCase().trim() ?? '';
+    if (leg.contains('pickup') && leg.contains('delivery')) return false;
+    if (leg == 'delivery') return true;
+
+    final jName = (job['jobName'] is Map
+            ? (job['jobName'] as Map)['nameCode']?.toString()
+            : job['jobName']?.toString()) ??
+        '';
+    final lowerName = jName.toLowerCase().trim();
+    if (lowerName.contains('pickup') && lowerName.contains('delivery')) return false;
+    if (lowerName.startsWith('delivery') || lowerName.contains('(job006)')) return true;
+
+    final jNameMap = job['jobNameMap'] ?? (job['jobName'] is Map ? job['jobName'] : null);
+    if (jNameMap is Map) {
+      if (jNameMap['pickup'] == true && jNameMap['delivery'] == true) return false;
+      if (jNameMap['delivery'] == true) return true;
+    }
+
+    return false;
+  }
+
   void rebuildExecutionPlanRows() {
     final rows = <Map<String, dynamic>>[];
+    final isFtl = isFtlSelected;
+    final shouldSkipPickup = !isFtl && dropByConsignor.value;
+    final shouldSkipDelivery = !isFtl && consigneePickup.value;
 
-    if (originalBookingJobs.isNotEmpty) {
-      for (final job in originalBookingJobs) {
-        rows.add(Map<String, dynamic>.from(job));
-      }
-    } else if (serviceNetworkResponse.value != null) {
+    if (serviceNetworkResponse.value != null) {
       final networkJobs = buildBookingJobsFromServiceNetwork(
         serviceNetworkResponse.value!,
         consignor.value ?? '',
         consignee.value ?? '',
       );
       for (final job in networkJobs) {
+        if (shouldSkipPickup && isPickupJob(job)) continue;
+        if (shouldSkipDelivery && isDeliveryJob(job)) continue;
         rows.add(Map<String, dynamic>.from(job));
+      }
+    } else if (originalBookingJobs.isNotEmpty) {
+      for (final job in originalBookingJobs) {
+        if (shouldSkipPickup && isPickupJob(job)) continue;
+        if (shouldSkipDelivery && isDeliveryJob(job)) continue;
+        rows.add(Map<String, dynamic>.from(job));
+      }
+
+      if (!isFtl && !shouldSkipPickup && !rows.any(isPickupJob)) {
+        Map<String, dynamic>? pickupTemplate;
+        String pServiceName = service.value ?? '';
+        String pSubServiceName = selectedSubServices.isNotEmpty ? selectedSubServices.first : '';
+        for (final entry in additionalServices) {
+          for (final j in entry.jobs) {
+            if (isPickupJob(j)) {
+              pickupTemplate = j;
+              pServiceName = entry.serviceName;
+              pSubServiceName = entry.subServiceName;
+              break;
+            }
+          }
+          if (pickupTemplate != null) break;
+        }
+
+        final pickupJob = {
+          'serviceName': pServiceName.isNotEmpty ? pServiceName : 'Transportation',
+          'subServiceName': pSubServiceName.isNotEmpty ? pSubServiceName : 'PTL Transportation',
+          'jobName': pickupTemplate?['jobName']?.toString() ?? 'Pickup (JOB007)',
+          'legBehavior': 'Pickup',
+          'jobType': 'TRANSPORT',
+          'jobLocation': 'Delivery',
+          'from': consignor.value ?? '',
+          'to': '',
+          'mode': 'Road',
+          'distance': 0,
+          'transitTime': 0,
+          'mandatory': true,
+          'status': 'Due',
+          'bookingTask': pickupTemplate?['bookingTask'] ?? pickupTemplate?['TaskMaster'] ?? [],
+        };
+
+        final firstLinehaulIdx = rows.indexWhere((r) {
+          final leg = r['legBehavior']?.toString().toLowerCase().trim() ?? '';
+          final jn = r['jobName']?.toString().toLowerCase().trim() ?? '';
+          return leg == 'linehaul' || jn.startsWith('linehaul');
+        });
+        if (firstLinehaulIdx >= 0) {
+          rows.insert(firstLinehaulIdx, pickupJob);
+        } else {
+          final takeoverIdx = rows.indexWhere((r) => (r['jobName']?.toString().toLowerCase().contains('takeover') == true));
+          if (takeoverIdx >= 0) {
+            rows.insert(takeoverIdx + 1, pickupJob);
+          } else {
+            rows.insert(0, pickupJob);
+          }
+        }
+      }
+
+      if (!isFtl && !shouldSkipDelivery && !rows.any(isDeliveryJob)) {
+        Map<String, dynamic>? deliveryTemplate;
+        String dServiceName = service.value ?? '';
+        String dSubServiceName = selectedSubServices.isNotEmpty ? selectedSubServices.first : '';
+        for (final entry in additionalServices) {
+          for (final j in entry.jobs) {
+            if (isDeliveryJob(j)) {
+              deliveryTemplate = j;
+              dServiceName = entry.serviceName;
+              dSubServiceName = entry.subServiceName;
+              break;
+            }
+          }
+          if (deliveryTemplate != null) break;
+        }
+
+        final deliveryJob = {
+          'serviceName': dServiceName.isNotEmpty ? dServiceName : 'Transportation',
+          'subServiceName': dSubServiceName.isNotEmpty ? dSubServiceName : 'PTL Transportation',
+          'jobName': deliveryTemplate?['jobName']?.toString() ?? 'Delivery (JOB006)',
+          'legBehavior': 'Delivery',
+          'jobType': 'TRANSPORT',
+          'jobLocation': 'Pickup',
+          'from': '',
+          'to': consignee.value ?? '',
+          'mode': 'Road',
+          'distance': 0,
+          'transitTime': 0,
+          'mandatory': false,
+          'status': 'Not_Due',
+          'bookingTask': deliveryTemplate?['bookingTask'] ?? deliveryTemplate?['TaskMaster'] ?? [],
+        };
+
+        final lastLinehaulIdx = rows.lastIndexWhere((r) {
+          final leg = r['legBehavior']?.toString().toLowerCase().trim() ?? '';
+          final jn = r['jobName']?.toString().toLowerCase().trim() ?? '';
+          return leg == 'linehaul' || jn.startsWith('linehaul');
+        });
+        if (lastLinehaulIdx >= 0) {
+          rows.insert(lastLinehaulIdx + 1, deliveryJob);
+        } else {
+          final podIdx = rows.indexWhere((r) => (r['jobName']?.toString().toLowerCase().contains('pod') == true));
+          if (podIdx >= 0) {
+            rows.insert(podIdx, deliveryJob);
+          } else {
+            rows.add(deliveryJob);
+          }
+        }
       }
     } else {
       for (final entry in additionalServices) {
@@ -128,6 +306,8 @@ mixin CnExecutionPlanMixin on GetxController {
           });
         } else {
           for (final job in entry.jobs) {
+            if (shouldSkipPickup && isPickupJob(job)) continue;
+            if (shouldSkipDelivery && isDeliveryJob(job)) continue;
             rows.add({
               'serviceName': entry.serviceName,
               'subServiceName': entry.subServiceName,
@@ -136,9 +316,15 @@ mixin CnExecutionPlanMixin on GetxController {
               'legBehavior': job['legBehavior']?.toString() ?? '',
               'jobLocation': job['jobLocation']?.toString() ?? '',
               'descriptions': job['descriptions']?.toString() ?? '',
-              'from': job['from']?.toString() ?? '',
-              'to': job['to']?.toString() ?? '',
-              'mode': job['mode']?.toString() ?? '',
+              'from': (job['from']?.toString().isNotEmpty == true)
+                  ? job['from'].toString()
+                  : (consignor.value ?? ''),
+              'to': (job['to']?.toString().isNotEmpty == true)
+                  ? job['to'].toString()
+                  : (consignee.value ?? ''),
+              'mode': (job['mode']?.toString().isNotEmpty == true)
+                  ? job['mode'].toString()
+                  : 'Road',
               'distance': job['distance'] ?? 0,
               'transitTime': job['transitTime'] ?? 0,
               'sequence': job['sequence'] ?? (rows.length + 1),

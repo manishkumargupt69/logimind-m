@@ -246,9 +246,8 @@ class DispatchDialogController extends GetxController {
       debugPrint("===> [Dispatch Response Result]: isSuccess=${result.isSuccess}, message=${result.message}");
 
       if (result.isSuccess) {
-        SnackbarHelper.clearAll();
         StnControllerUtils.refreshAllStnControllers();
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
         return true;
       } else {
         SnackbarHelper.clearAll();

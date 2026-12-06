@@ -73,7 +73,7 @@ class EmptyTripFormFields extends StatelessWidget {
                 isRequired: true,
                 hint: 'select_route'.tr,
                 value: controller.selectedRouteId.value.isEmpty ? null : controller.selectedRouteId.value,
-                selectedOptionData: controller.selectedTrip.value?.route?.toJson(),
+                selectedOptionData: controller.selectedRouteData.value ?? controller.selectedTrip.value?.route?.toJson(),
                 endpoint: Endpoints.searchTransport(),
                 optionLabel: 'name',
                 optionValue: 'id',
@@ -109,13 +109,13 @@ class EmptyTripFormFields extends StatelessWidget {
                 isRequired: true,
                 hint: 'select_vehicle'.tr,
                 value: controller.selectedTripSheetId.value.isEmpty ? null : controller.selectedTripSheetId.value,
-                selectedOptionData: controller.selectedTrip.value?.tripSheet != null
+                selectedOptionData: controller.selectedTripSheetData.value ?? (controller.selectedTrip.value?.tripSheet != null
                     ? {
                         ...controller.selectedTrip.value!.tripSheet!.toJson(),
                         if (controller.selectedTrip.value?.vehicle != null)
                           'vehicle': controller.selectedTrip.value!.vehicle!.toJson(),
                       }
-                    : null,
+                    : null),
                 endpoint: Endpoints.searchTripSheet(),
                 optionLabel: 'vehicle.vehicleNumber',
                 optionValue: 'id',

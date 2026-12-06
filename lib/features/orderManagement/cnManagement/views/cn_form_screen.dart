@@ -561,6 +561,39 @@ class CnFormScreen extends StatelessWidget {
                                           );
                                         }),
 
+                                        Obx(() => SizedBox(
+                                          width: fieldW,
+                                          child: LazyMockupSearchableDropdown<String>(
+                                            label: 'Vehicle Type',
+                                            hint: 'Select Vehicle Type',
+                                            value: c.vehicleType.value,
+                                            endpoint: Endpoints.searchVehicleType(),
+                                            optionLabel: 'vehicleType',
+                                            optionValue: 'vehicleType',
+                                            labelField: 'vehicleType',
+                                            selectedOptionData: c.vehicleType.value == null
+                                                ? null
+                                                : {'id': c.selectedVehicleTypeId.value, 'vehicleType': c.vehicleType.value},
+                                            payload: const {
+                                              "sortBy": "vehicleType",
+                                              "sortOrder": "asc",
+                                              "filters": {}
+                                            },
+                                            onChanged: (v) => c.selectVehicleType(v),
+                                            onOptionSelected: (opt) {
+                                              if (opt != null) {
+                                                final id = opt['id']?.toString() ?? '';
+                                                final typeName = opt['vehicleType']?.toString() ?? '';
+                                                final alreadyHas = c.vehicleTypes.contains(typeName);
+                                                if (!alreadyHas) {
+                                                  c.vehicleTypes.add(typeName);
+                                                }
+                                                c.selectVehicleType(typeName);
+                                              }
+                                            },
+                                          ),
+                                        )),
+
                                         SizedBox(
                                           width: constraints.maxWidth,
                                           child: Row(
@@ -652,55 +685,23 @@ class CnFormScreen extends StatelessWidget {
                                             ],
                                           ),
                                         ),
-                                        Obx(() => SizedBox(
-                                          width: fieldW,
-                                          child: LazyMockupSearchableDropdown<String>(
-                                            label: 'Vehicle Type',
-                                            hint: 'Select Vehicle Type',
-                                            value: c.vehicleType.value,
-                                            endpoint: Endpoints.searchVehicleType(),
-                                            optionLabel: 'vehicleType',
-                                            optionValue: 'vehicleType',
-                                            labelField: 'vehicleType',
-                                            selectedOptionData: c.vehicleType.value == null
-                                                ? null
-                                                : {'id': c.selectedVehicleTypeId.value, 'vehicleType': c.vehicleType.value},
-                                            payload: const {
-                                              "sortBy": "vehicleType",
-                                              "sortOrder": "asc",
-                                              "filters": {}
-                                            },
-                                            onChanged: (v) => c.selectVehicleType(v),
-                                            onOptionSelected: (opt) {
-                                              if (opt != null) {
-                                                final id = opt['id']?.toString() ?? '';
-                                                final typeName = opt['vehicleType']?.toString() ?? '';
-                                                final alreadyHas = c.vehicleTypes.contains(typeName);
-                                                if (!alreadyHas) {
-                                                  c.vehicleTypes.add(typeName);
-                                                }
-                                                c.selectVehicleType(typeName);
-                                              }
-                                            },
-                                          ),
-                                        )),
                                         SizedBox(
                                           width: constraints.maxWidth,
                                           child: Row(
                                             children: [
                                               Expanded(
                                                 child: Obx(() => CustomRadioTile(
-                                                  label: 'Consignee Pickup',
-                                                  value: c.consigneePickup.value,
-                                                  onChanged: (val) => c.consigneePickup.value = val,
+                                                  label: 'Drop By Consignor',
+                                                  value: c.dropByConsignor.value,
+                                                  onChanged: (val) => c.dropByConsignor.value = val,
                                                 )),
                                               ),
                                               const SizedBox(width: 16),
                                               Expanded(
                                                 child: Obx(() => CustomRadioTile(
-                                                  label: 'Drop By Consignor',
-                                                  value: c.dropByConsignor.value,
-                                                  onChanged: (val) => c.dropByConsignor.value = val,
+                                                  label: 'Consignee Pickup',
+                                                  value: c.consigneePickup.value,
+                                                  onChanged: (val) => c.consigneePickup.value = val,
                                                 )),
                                               ),
                                             ],

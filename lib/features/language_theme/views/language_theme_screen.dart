@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/localization/app_translations.dart';
 import '../../../core/widgets/buttons/custom_button.dart';
 import '../controllers/language_theme_controller.dart';
 
@@ -113,7 +114,7 @@ class LanguageThemeScreen extends GetView<LanguageThemeController> {
                                       const SizedBox(height: 12),
                                   itemBuilder: (context, index) {
                                     final lang = controller.languages[index];
-                                    final isSelected = selectedLang == lang.code;
+                                    final isSelected = AppTranslations.normalizeCode(selectedLang) == AppTranslations.normalizeCode(lang.code);
                                     return _buildOptionCard(
                                       context,
                                       title: lang.name ?? '',

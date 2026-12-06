@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import '../../models/orm_models.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -640,7 +641,7 @@ class OrmRequestedPartCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Sub Group: $subGroup',
+                        '${'label.subGroup'.tr}: $subGroup',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
@@ -659,7 +660,9 @@ class OrmRequestedPartCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    isStore ? 'STORE' : 'MARKET',
+                    isStore
+                        ? 'label.store'.tr.toUpperCase()
+                        : 'label.market'.tr.toUpperCase(),
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
@@ -691,7 +694,7 @@ class OrmRequestedPartCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            'Qty: ',
+                            '${'label.qty'.tr}: ',
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey.shade600,
@@ -719,14 +722,16 @@ class OrmRequestedPartCard extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            'Return Required: ',
+                            '${'orm.returnRequired'.tr}: ',
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.grey.shade600,
                             ),
                           ),
                           Text(
-                            part.oldPartsRequired ? 'Yes' : 'No',
+                            part.oldPartsRequired
+                                ? 'label.yes'.tr
+                                : 'label.no'.tr,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -769,7 +774,7 @@ class OrmRequestedPartCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Qty: ${part.qty}  |  Rate: ₹${part.unitRate.toStringAsFixed(2)}',
+                        '${'label.qty'.tr}: ${part.qty}  |  Rate: ₹${part.unitRate.toStringAsFixed(2)}',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -777,7 +782,7 @@ class OrmRequestedPartCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Total: ₹${part.totalAmount.toStringAsFixed(2)}',
+                        '${'label.total'.tr}: ₹${part.totalAmount.toStringAsFixed(2)}',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
@@ -810,7 +815,9 @@ class OrmRequestedPartCard extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            part.oldPartsRequired ? 'Yes' : 'No',
+                            part.oldPartsRequired
+                                ? 'label.yes'.tr
+                                : 'label.no'.tr,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,

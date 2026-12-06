@@ -586,7 +586,9 @@ class DepsController extends GetxController with PaginationMixin<DepsModel> {
 
       if (res != null && (res['status']?.toString().toLowerCase() == 'success' || res['success'] == true)) {
         SnackbarHelper.showSuccess(
-            res['message']?.toString() ?? (isEditMode ? 'DEPS record updated successfully.' : 'DEPS record created successfully.'));
+          res['message']?.toString() ?? (isEditMode ? 'DEPS record updated successfully.' : 'DEPS record created successfully.'),
+          title: "Success",
+        );
         clearForm();
         refreshList();
         return true;
@@ -626,7 +628,9 @@ class DepsController extends GetxController with PaginationMixin<DepsModel> {
               res['success'] == true ||
               res['status'] == 200)) {
         SnackbarHelper.showSuccess(
-            res['message']?.toString() ?? 'Investigation saved successfully.');
+          res['message']?.toString() ?? 'Investigation saved successfully.',
+          title: "Success",
+        );
         return true;
       } else {
         showCommonDialog(

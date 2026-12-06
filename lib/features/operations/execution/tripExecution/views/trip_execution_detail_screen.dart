@@ -14,6 +14,7 @@ import 'widgets/trip_upload_pod_dialog.dart';
 import 'widgets/trip_skip_reschedule_dialog.dart';
 import 'widgets/trip_skip_loading_dialog.dart';
 import 'widgets/trip_map_view_dialog.dart';
+import 'widgets/trip_event_dialog.dart';
 import 'widgets/stepper/trip_segment_stepper.dart';
 import 'widgets/tabs/trip_consignments_tab.dart';
 import 'widgets/tabs/trip_ghu_tab.dart';
@@ -273,6 +274,28 @@ class _TripExecutionDetailScreenState extends State<TripExecutionDetailScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // + Event Pill Button
+                    InkWell(
+                      onTap: _showTripAddEventDialog,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFFBFDBFE)),
+                        ),
+                        child: const Text(
+                          '+ Event',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1D4ED8),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     // History Pill Button
                     InkWell(
                       onTap: _showDispatchedHistoryDialog,
@@ -486,12 +509,19 @@ class _TripExecutionDetailScreenState extends State<TripExecutionDetailScreen> {
   }
 
   void _openDepsDialog(TripConsignmentItem cn, {String? packageNumber}) {
+    final cleanPkgNumber = (packageNumber != null &&
+            packageNumber.trim().isNotEmpty &&
+            packageNumber != '-' &&
+            packageNumber != '—')
+        ? packageNumber.trim()
+        : cn.effectiveGhuNumber;
+
     Get.dialog(
       TripDepsIncidentDialog(
         cnId: cn.effectiveCnId,
         docNumber: cn.cnNumber,
-        packageNumber: packageNumber ?? (cn.ghuNumber ?? ''),
-        damagePurpose: cn.isLoad ? 'loading' : 'unloading',
+        packageNumber: cleanPkgNumber,
+        damagePurpose: cn.isLoad ? 'loading' : 'receipt',
         controller: controller,
       ),
       barrierDismissible: false,
@@ -499,13 +529,6 @@ class _TripExecutionDetailScreenState extends State<TripExecutionDetailScreen> {
   }
 
   void _openUploadPodDialog(TripRouteSegmentItem segment, TripConsignmentItem cn) {
-    if (controller.isSegmentFinished(segment)) {
-      SnackbarHelper.showWarning(
-        'Cannot upload POD for a completed or skipped stop.',
-        title: 'Action Disabled',
-      );
-      return;
-    }
     Get.dialog(
       TripUploadPodDialog(
         segment: segment,
@@ -541,6 +564,15 @@ class _TripExecutionDetailScreenState extends State<TripExecutionDetailScreen> {
   }
 
   // ─── Event History Dialog ─────────────────────────────────────────────────
+  void _showTripAddEventDialog() {
+    Get.dialog(
+      TripEventDialog(
+        controller: controller,
+      ),
+      barrierDismissible: false,
+    );
+  }
+
   void _showDispatchedHistoryDialog() {
     Get.dialog(
       TripExecutionHistoryDialog(

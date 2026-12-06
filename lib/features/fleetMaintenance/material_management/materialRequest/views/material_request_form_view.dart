@@ -1006,8 +1006,7 @@ class _AddDetailDialogContentState extends State<_AddDetailDialogContent> {
                       };
 
                       widget.onAdd(newItem);
-                      SnackbarHelper.clearAll();
-                      SnackbarHelper.showSuccess(widget.initialData != null ? 'Item updated successfully' : 'Item added successfully');
+                      SnackbarHelper.showSuccess(widget.initialData != null ? 'Item updated successfully' : 'Item added successfully', title: "Success");
 
                       if (widget.initialData != null) {
                         Navigator.pop(context);

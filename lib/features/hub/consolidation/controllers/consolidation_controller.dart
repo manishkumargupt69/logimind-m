@@ -1,12 +1,14 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:transportation/core/utils/local_storage/storage_helper.dart';
 import 'package:transportation/core/utils/snackbar_helper.dart';
 import 'package:transportation/core/widgets/dialogs/common_dialog.dart';
+import '../../shared/widgets/hub_deps_dialog.dart';
 import '../models/consolidation_model.dart';
 import '../repositories/consolidation_repository.dart';
 
-class ConsolidationController extends GetxController {
+class ConsolidationController extends GetxController implements HubDepsHandler {
   late final ConsolidationRepository _repository;
 
   ConsolidationController({ConsolidationRepository? repository}) {
@@ -182,7 +184,7 @@ class ConsolidationController extends GetxController {
   Future<void> fetchBranchGcs({bool showWarningIfEmpty = true}) async {
     if (selectedLocationId.value.isEmpty) {
       if (showWarningIfEmpty) {
-        SnackbarHelper.showWarning('please_select_current_location'.tr);
+        SnackbarHelper.showWarning('please_select_current_location'.tr, title: 'Warning');
       }
       return;
     }
@@ -193,7 +195,7 @@ class ConsolidationController extends GetxController {
       selectedGhuIds.clear();
       undoneGhuIds.clear();
       if (showWarningIfEmpty) {
-        SnackbarHelper.showWarning('please_select_next_location'.tr);
+        SnackbarHelper.showWarning('please_select_next_location'.tr, title: 'Warning');
       }
       return;
     }
@@ -233,11 +235,11 @@ class ConsolidationController extends GetxController {
           }
         }
       } else {
-        SnackbarHelper.showWarning(response?['message'] ?? 'no_gcs_found_criteria'.tr);
+        SnackbarHelper.showWarning(response?['message'] ?? 'no_gcs_found_criteria'.tr, title: 'Warning');
       }
     } catch (e) {
       debugPrint("Error fetching consolidation GCs: $e");
-      SnackbarHelper.showError('${'failed_to_load_details'.tr}: ${e.toString()}');
+      SnackbarHelper.showError('${'failed_to_load_details'.tr}: ${e.toString()}', title: 'Error');
     } finally {
       isLoading.value = false;
     }
@@ -272,7 +274,7 @@ class ConsolidationController extends GetxController {
       final response = await _repository.scanItems(payload);
 
       if (response != null && response['status'] == 'success') {
-        SnackbarHelper.showSuccess(response['message'] ?? 'scan_completed_success'.tr);
+        SnackbarHelper.showSuccess(response['message'] ?? 'scan_completed_success'.tr, title: 'Success');
         for (final d in details) {
           d.scan = true;
           scannedGhuIds.add(d.id);
@@ -282,12 +284,12 @@ class ConsolidationController extends GetxController {
         await fetchBranchGcs(showWarningIfEmpty: false);
         return true;
       } else {
-        SnackbarHelper.showError(response?['message'] ?? 'failed_to_scan_ghu'.tr);
+        SnackbarHelper.showError(response?['message'] ?? 'failed_to_scan_ghu'.tr, title: 'Error');
         return false;
       }
     } catch (e) {
       debugPrint("Error scanning GHU(s): $e");
-      SnackbarHelper.showError('${'failed_to_scan_ghu'.tr}: ${e.toString()}');
+      SnackbarHelper.showError('${'failed_to_scan_ghu'.tr}: ${e.toString()}', title: 'Error');
       return false;
     } finally {
       isScanning.value = false;
@@ -300,7 +302,7 @@ class ConsolidationController extends GetxController {
         .toList();
 
     if (selectedDetails.isEmpty) {
-      SnackbarHelper.showWarning('please_select_at_least_one_ghu'.tr);
+      SnackbarHelper.showWarning('please_select_at_least_one_ghu'.tr, title: 'Warning');
       return;
     }
 
@@ -340,7 +342,7 @@ class ConsolidationController extends GetxController {
     if (matchedDetails.isNotEmpty) {
       return await scanItems(matchedDetails);
     } else {
-      SnackbarHelper.showWarning('no_matching_ghu_found'.trParams({'code': code}));
+      SnackbarHelper.showWarning('no_matching_ghu_found'.trParams({'code': code}), title: 'Warning');
       return false;
     }
   }
@@ -366,6 +368,15 @@ class ConsolidationController extends GetxController {
     }
 
     gcsList.refresh();
+  }
+
+  // Direct Scan by Text Input
+  void directScanInput() {
+    final code = searchController.text.trim();
+    if (code.isEmpty) return;
+    searchController.clear();
+    searchFilter.value = '';
+    scanByBarcode(code);
   }
 
   // Flat list of all GHU details across all GCs
@@ -412,8 +423,23 @@ class ConsolidationController extends GetxController {
   int get totalGcsCount => gcsList.length;
   int get scannedGcsCount => gcsList.where((gc) => gc.scan || (gc.details.isNotEmpty && gc.details.every((d) => d.scan))).length;
 
-  num get totalWeight => allGhus.fold(0, (sum, d) => sum + (d.totalWeight ?? d.weight ?? 0));
-  num get totalVolume => allGhus.fold(0, (sum, d) => sum + (d.totalVolume ?? 0));
+  num get totalWeight => allGhus.fold(0, (sum, d) => sum + d.unitWeight);
+  num get totalVolume => allGhus.fold(0, (sum, d) => sum + d.unitVolume);
+
+  num get eligibleWeight => allGhus.where((d) => !d.scan).fold(0, (sum, d) => sum + d.unitWeight);
+  num get eligibleVolume => allGhus.where((d) => !d.scan).fold(0, (sum, d) => sum + d.unitVolume);
+
+  num get scannedWeight => allGhus.where((d) => d.scan).fold(0, (sum, d) => sum + d.unitWeight);
+  num get scannedVolume => allGhus.where((d) => d.scan).fold(0, (sum, d) => sum + d.unitVolume);
+
+  num get totalWeightKg => allGhus.fold(0, (sum, d) => sum + d.baseUnitWeightKg);
+  num get totalVolumeCft => allGhus.fold(0, (sum, d) => sum + d.baseUnitVolumeCft);
+
+  num get eligibleWeightKg => allGhus.where((d) => !d.scan).fold(0, (sum, d) => sum + d.baseUnitWeightKg);
+  num get eligibleVolumeCft => allGhus.where((d) => !d.scan).fold(0, (sum, d) => sum + d.baseUnitVolumeCft);
+
+  num get scannedWeightKg => allGhus.where((d) => d.scan).fold(0, (sum, d) => sum + d.baseUnitWeightKg);
+  num get scannedVolumeCft => allGhus.where((d) => d.scan).fold(0, (sum, d) => sum + d.baseUnitVolumeCft);
 
   Future<void> submitConsolidation() async {
     // Filter GCs and details to include strictly ONLY scanned GHUs
@@ -430,7 +456,7 @@ class ConsolidationController extends GetxController {
         .toList();
 
     if (scannedGcsPayload.isEmpty) {
-      SnackbarHelper.showWarning('please_scan_at_least_one_to_consolidate'.tr);
+      SnackbarHelper.showWarning('please_scan_at_least_one_to_consolidate'.tr, title: 'Warning');
       return;
     }
 
@@ -454,13 +480,76 @@ class ConsolidationController extends GetxController {
           onConfirm: () => fetchBranchGcs(),
         );
       } else {
-        SnackbarHelper.showError(response?['message'] ?? 'failed_to_complete_consolidation'.tr);
+        SnackbarHelper.showError(response?['message'] ?? 'failed_to_complete_consolidation'.tr, title: 'Error');
       }
     } catch (e) {
       debugPrint("Error submitting consolidation: $e");
-      SnackbarHelper.showError('${'failed_to_complete_consolidation'.tr}: ${e.toString()}');
+      SnackbarHelper.showError('${'failed_to_complete_consolidation'.tr}: ${e.toString()}', title: 'Error');
     } finally {
       isSubmitting.value = false;
+    }
+  }
+
+  /// Hits POST https://dev.jivonex.com/api/deps/by-cn/{cnId} with {"ghuSerialNo": packageNumber}
+  Future<Map<String, dynamic>?> fetchDepsByCn(String cnId, String packageNumber) async {
+    return await _repository.fetchDepsByCn(cnId, packageNumber: packageNumber);
+  }
+
+  /// Hits https://dev.jivonex.com/api/hubCNInv/damage
+  Future<bool> submitDamageIncident({
+    required String cnId,
+    required String docNumber,
+    required String packageNumber,
+    required String damageRemark,
+    required String damageType,
+    required String damageSeverity,
+    required DateTime incidentDateTime,
+    required String depsType,
+    List<File> files = const [],
+  }) async {
+    try {
+      final response = await _repository.submitDamageIncident(
+        cnId: cnId,
+        docNumber: docNumber,
+        packageNumber: packageNumber,
+        damageRemark: damageRemark,
+        damageType: damageType,
+        damageSeverity: damageSeverity,
+        incidentDateTime: incidentDateTime,
+        depsType: depsType,
+        files: files,
+      );
+
+      if (response != null &&
+          (response['status'] == 'success' ||
+              response['statusCode'] == 200 ||
+              response['code'] == 200)) {
+        final msg = response['message']?.toString() ?? 'Document Damage Mark successfully.';
+        SnackbarHelper.showSuccess(msg, title: 'Success');
+
+        // Update local GHU detail if found
+        for (final gc in gcsList) {
+          for (final d in gc.details) {
+            if (d.displayPackageNumber == packageNumber || d.ghuCode == packageNumber) {
+              d.damage = true;
+              d.depsCount += 1;
+            }
+          }
+        }
+        gcsList.refresh();
+
+        // Refresh branch GCs in background
+        fetchBranchGcs(showWarningIfEmpty: false);
+        return true;
+      } else {
+        final msg = response?['message']?.toString() ?? 'Failed to submit damage incident.';
+        SnackbarHelper.showError(msg, title: 'Error');
+        return false;
+      }
+    } catch (e) {
+      debugPrint("ConsolidationController.submitDamageIncident error: $e");
+      SnackbarHelper.showError('Error submitting damage incident: $e', title: 'Error');
+      return false;
     }
   }
 }

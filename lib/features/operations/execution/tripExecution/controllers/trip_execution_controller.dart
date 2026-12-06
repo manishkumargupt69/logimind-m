@@ -129,10 +129,10 @@ class TripExecutionController extends GetxController with PaginationMixin<TripPl
         selectedTrip.value = null;
         isLoading.value = false;
         refreshList();
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
         return true;
       } else {
-        SnackbarHelper.showError(result.message);
+        SnackbarHelper.showError(result.message, title: "Error");
         return false;
       }
     } finally {
@@ -154,14 +154,14 @@ class TripExecutionController extends GetxController with PaginationMixin<TripPl
         selectedTrip.value = null;
         isLoading.value = false;
         refreshList();
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
         return true;
       } else {
         if (result.message.toLowerCase().contains('already ended')) {
           refreshList();
-          SnackbarHelper.showWarning(result.message);
+          SnackbarHelper.showWarning(result.message, title: "Warning");
         } else {
-          SnackbarHelper.showError(result.message);
+          SnackbarHelper.showError(result.message, title: "Error");
         }
         return false;
       }
@@ -183,10 +183,10 @@ class TripExecutionController extends GetxController with PaginationMixin<TripPl
         selectedTrip.value = null;
         isLoading.value = false;
         refreshList();
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
         return true;
       } else {
-        SnackbarHelper.showError(result.message);
+        SnackbarHelper.showError(result.message, title: "Error");
         return false;
       }
     } finally {
@@ -204,10 +204,10 @@ class TripExecutionController extends GetxController with PaginationMixin<TripPl
         selectedTrip.value = null;
         isLoading.value = false;
         refreshList();
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
         return true;
       } else {
-        SnackbarHelper.showError(result.message);
+        SnackbarHelper.showError(result.message, title: "Error");
         return false;
       }
     } finally {

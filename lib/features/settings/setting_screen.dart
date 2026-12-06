@@ -3,9 +3,12 @@ import 'package:get/get.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:transportation/core/widgets/drawer/drawer_main/flutter_zoom_drawer.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/localization/app_translations.dart';
 import 'setting_controller.dart';
 import '../language_theme/controllers/language_theme_controller.dart';
 import '../profile/controllers/profile_controller.dart';
+import 'package:transportation/core/services/uom/uom_service.dart';
+import 'package:transportation/features/settings/uom/default_uom_screen.dart';
 
 class SettingScreen extends GetView<SettingController> {
   final ScrollController? scrollController;
@@ -62,8 +65,8 @@ class SettingScreen extends GetView<SettingController> {
               _buildCategoryItem(
                 context: context,
                 icon: Icons.security_outlined,
-                title: 'Permissions',
-                subtitle: 'Biometric Lock, Push Notifications',
+                title: 'permissions'.tr,
+                subtitle: 'permissions_subtitle'.tr,
                 onTap: () => Get.to(() => _PermissionsSubScreen(
                   controller: controller,
                   settingScreen: this,
@@ -76,8 +79,8 @@ class SettingScreen extends GetView<SettingController> {
               _buildCategoryItem(
                 context: context,
                 icon: Icons.lock_outline,
-                title: 'Security',
-                subtitle: 'Reset Password, Change MPIN, Saved Logins',
+                title: 'security'.tr,
+                subtitle: 'security_subtitle'.tr,
                 onTap: () => Get.to(() => _SecuritySubScreen(
                   profileController: profileController,
                   settingScreen: this,
@@ -90,8 +93,8 @@ class SettingScreen extends GetView<SettingController> {
               _buildCategoryItem(
                 context: context,
                 icon: Icons.palette_outlined,
-                title: 'Appearance',
-                subtitle: 'Theme Mode, Font Size, Theme Color, Language',
+                title: 'appearance'.tr,
+                subtitle: 'appearance_subtitle'.tr,
                 onTap: () => Get.to(() => _AppearanceSubScreen(
                   controller: controller,
                   languageController: languageController,
@@ -105,8 +108,8 @@ class SettingScreen extends GetView<SettingController> {
               _buildCategoryItem(
                 context: context,
                 icon: Icons.tune_outlined,
-                title: 'Preferences',
-                subtitle: 'Financial Year, Company, Branch, Role',
+                title: 'preferences'.tr,
+                subtitle: 'preferences_subtitle'.tr,
                 onTap: () => Get.to(() => _PreferencesSubScreen(
                   profileController: profileController,
                   settingScreen: this,
@@ -119,8 +122,8 @@ class SettingScreen extends GetView<SettingController> {
               _buildCategoryItem(
                 context: context,
                 icon: Icons.help_outline,
-                title: 'Support',
-                subtitle: 'Help Center, Privacy Policy, Terms of Service',
+                title: 'support'.tr,
+                subtitle: 'support_subtitle'.tr,
                 onTap: () => Get.to(() => _SupportSubScreen(
                   settingScreen: this,
                 )),
@@ -482,7 +485,10 @@ class SettingScreen extends GetView<SettingController> {
 
   String _getLanguageName(String code) {
     final languageController = Get.find<LanguageThemeController>();
-    final language = languageController.languages.firstWhereOrNull((l) => l.code == code);
+    final normalized = AppTranslations.normalizeCode(code);
+    final language = languageController.languages.firstWhereOrNull(
+      (l) => AppTranslations.normalizeCode(l.code) == normalized,
+    );
     return language?.name ?? code;
   }
 
@@ -515,7 +521,7 @@ class SettingScreen extends GetView<SettingController> {
                   itemCount: languageController.languages.length,
                   itemBuilder: (context, index) {
                     final language = languageController.languages[index];
-                    final selected = languageController.selectedLanguage.value == language.code;
+                    final selected = AppTranslations.normalizeCode(languageController.selectedLanguage.value) == AppTranslations.normalizeCode(language.code);
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(language.name ?? ''),
@@ -1238,7 +1244,7 @@ class _PermissionsSubScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: context.theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Permissions', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text('permissions'.tr, style: const TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: context.theme.appBarTheme.backgroundColor,
         elevation: 0,
       ),
@@ -1266,15 +1272,15 @@ class _PermissionsSubScreen extends StatelessWidget {
                     () => settingScreen._buildSettingItem(
                   context: context,
                   icon: Icons.fingerprint,
-                  label: 'Biometric Lock',
+                  label: 'biometric_lock'.tr,
                   trailing: Switch(
                     value: controller.biometricEnabled.value,
                     onChanged: (value) async {
                       final ok = await controller.setBiometricEnabled(value);
                       if (!ok && value) {
                         Get.snackbar(
-                          'Biometric',
-                          'Biometric not available or authentication failed',
+                          'biometric'.tr,
+                          'biometric_unavailable_or_failed'.tr,
                           colorText: Colors.white,
                           backgroundColor: Colors.red,
                         );
@@ -1322,7 +1328,7 @@ class _AppearanceSubScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: context.theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Appearance', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text('appearance'.tr, style: const TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: context.theme.appBarTheme.backgroundColor,
         elevation: 0,
       ),
@@ -1387,6 +1393,20 @@ class _AppearanceSubScreen extends StatelessWidget {
                   color: Colors.pink,
                 ),
               ),
+              settingScreen._buildDivider(context),
+              Obx(() {
+                final uom = UomService.maybeTo;
+                final weightUnit = uom?.selectedWeightUnit.value.symbol ?? 'TON';
+                final volumeUnit = uom?.selectedVolumeUnit.value.symbol ?? 'CFT';
+                return settingScreen._buildSettingItem(
+                  context: context,
+                  icon: Icons.straighten_outlined,
+                  label: 'default_uom'.tr,
+                  value: '$weightUnit | $volumeUnit',
+                  onTap: () => Get.to(() => const DefaultUomScreen()),
+                  color: Colors.amber.shade700,
+                );
+              }),
             ]),
           ],
         ),
@@ -1405,7 +1425,7 @@ class _PreferencesSubScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: context.theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Preferences', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text('preferences'.tr, style: const TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: context.theme.appBarTheme.backgroundColor,
         elevation: 0,
       ),
@@ -1497,7 +1517,7 @@ class _SupportSubScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: context.theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Support', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text('support'.tr, style: const TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: context.theme.appBarTheme.backgroundColor,
         elevation: 0,
       ),
@@ -1563,7 +1583,7 @@ class _SecuritySubScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: context.theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Security', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text('security'.tr, style: const TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: context.theme.appBarTheme.backgroundColor,
         elevation: 0,
       ),
@@ -1598,7 +1618,7 @@ class _SecuritySubScreen extends StatelessWidget {
               settingScreen._buildSettingItem(
                 context: context,
                 icon: Icons.lock_reset,
-                label: 'Change MPIN',
+                label: 'change_mpin'.tr,
                 onTap: () => _showChangeMpinDialog(context),
                 color: context.theme.colorScheme.primary,
               ),
@@ -1606,7 +1626,7 @@ class _SecuritySubScreen extends StatelessWidget {
               settingScreen._buildSettingItem(
                 context: context,
                 icon: Icons.manage_accounts_outlined,
-                label: 'Saved Logins',
+                label: 'saved_logins'.tr,
                 onTap: () => _showClearSavedLoginsDialog(context),
                 color: Colors.red,
               ),
@@ -1664,7 +1684,7 @@ class _SecuritySubScreen extends StatelessWidget {
                     child: const Icon(Icons.vpn_key, color: Colors.white, size: 22),
                   ),
                   const SizedBox(width: 12),
-                  Text('Change Password',
+                  Text('change_password'.tr,
                       style: context.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: cs.onSurface,
@@ -1677,13 +1697,13 @@ class _SecuritySubScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Text('Update your account password',
+              Text('update_account_password'.tr,
                   style: context.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
               const SizedBox(height: 24),
               Obx(() => _buildPasswordField(
                 context: context,
                 controller: oldCtrl,
-                label: 'Current Password',
+                label: 'current_password'.tr,
                 obscure: obscureOld.value,
                 onToggle: () => obscureOld.value = !obscureOld.value,
               )),
@@ -1691,7 +1711,7 @@ class _SecuritySubScreen extends StatelessWidget {
               Obx(() => _buildPasswordField(
                 context: context,
                 controller: newCtrl,
-                label: 'New Password',
+                label: 'new_password'.tr,
                 obscure: obscureNew.value,
                 onToggle: () => obscureNew.value = !obscureNew.value,
               )),
@@ -1699,7 +1719,7 @@ class _SecuritySubScreen extends StatelessWidget {
               Obx(() => _buildPasswordField(
                 context: context,
                 controller: confirmCtrl,
-                label: 'Confirm New Password',
+                label: 'confirm_new_password'.tr,
                 obscure: obscureConfirm.value,
                 onToggle: () => obscureConfirm.value = !obscureConfirm.value,
               )),
@@ -1712,12 +1732,12 @@ class _SecuritySubScreen extends StatelessWidget {
                       ? null
                       : () {
                     if (oldCtrl.text.isEmpty || newCtrl.text.isEmpty || confirmCtrl.text.isEmpty) {
-                      Get.snackbar('Error', 'All fields are required',
+                      Get.snackbar('label.error'.tr, 'all_fields_required'.tr,
                           backgroundColor: cs.error, colorText: cs.onError);
                       return;
                     }
                     if (newCtrl.text != confirmCtrl.text) {
-                      Get.snackbar('Error', 'New passwords do not match',
+                      Get.snackbar('label.error'.tr, 'new_passwords_do_not_match'.tr,
                           backgroundColor: cs.error, colorText: cs.onError);
                       return;
                     }
@@ -1736,8 +1756,8 @@ class _SecuritySubScreen extends StatelessWidget {
                   child: profileController.isChangingPassword.value
                       ? SizedBox(width: 22, height: 22,
                       child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
-                      : const Text('Update Password',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      : Text('update_password'.tr,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 ),
               )),
             ],
@@ -1830,7 +1850,7 @@ class _SecuritySubScreen extends StatelessWidget {
                     child: const Icon(Icons.lock_reset, color: Colors.white, size: 22),
                   ),
                   const SizedBox(width: 12),
-                  Text('Change MPIN',
+                  Text('change_mpin'.tr,
                       style: context.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: cs.onSurface,
@@ -1843,14 +1863,14 @@ class _SecuritySubScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Text('Enter your 4-digit MPIN',
+              Text('enter_4_digit_mpin'.tr,
                   style: context.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
               const SizedBox(height: 24),
-              _buildMpinField(context: context, controller: oldCtrl, label: 'Current MPIN'),
+              _buildMpinField(context: context, controller: oldCtrl, label: 'current_mpin'.tr),
               const SizedBox(height: 16),
-              _buildMpinField(context: context, controller: newCtrl, label: 'New MPIN'),
+              _buildMpinField(context: context, controller: newCtrl, label: 'new_mpin'.tr),
               const SizedBox(height: 16),
-              _buildMpinField(context: context, controller: confirmCtrl, label: 'Confirm New MPIN'),
+              _buildMpinField(context: context, controller: confirmCtrl, label: 'confirm_new_mpin'.tr),
               const SizedBox(height: 28),
               Obx(() => SizedBox(
                 width: double.infinity,
@@ -1860,17 +1880,17 @@ class _SecuritySubScreen extends StatelessWidget {
                       ? null
                       : () {
                     if (oldCtrl.text.isEmpty || newCtrl.text.isEmpty || confirmCtrl.text.isEmpty) {
-                      Get.snackbar('Error', 'All fields are required',
+                      Get.snackbar('label.error'.tr, 'all_fields_required'.tr,
                           backgroundColor: cs.error, colorText: cs.onError);
                       return;
                     }
                     if (newCtrl.text != confirmCtrl.text) {
-                      Get.snackbar('Error', 'New MPINs do not match',
+                      Get.snackbar('label.error'.tr, 'new_mpins_do_not_match'.tr,
                           backgroundColor: cs.error, colorText: cs.onError);
                       return;
                     }
                     if (newCtrl.text.length != 4) {
-                      Get.snackbar('Error', 'MPIN must be 4 digits',
+                      Get.snackbar('label.error'.tr, 'mpin_must_be_4_digits'.tr,
                           backgroundColor: cs.error, colorText: cs.onError);
                       return;
                     }
@@ -1889,8 +1909,8 @@ class _SecuritySubScreen extends StatelessWidget {
                   child: profileController.isChangingMpin.value
                       ? SizedBox(width: 22, height: 22,
                       child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
-                      : const Text('Update MPIN',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      : Text('update_mpin'.tr,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 ),
               )),
             ],
@@ -1935,27 +1955,27 @@ class _SecuritySubScreen extends StatelessWidget {
   void _showClearSavedLoginsDialog(BuildContext context) {
     Get.dialog(
       AlertDialog(
-        title: const Text('Clear Saved Logins'),
-        content: const Text(
-          'This will remove all saved user IDs and passwords from this device.',
+        title: Text('clear_saved_logins'.tr),
+        content: Text(
+          'clear_saved_logins_desc'.tr,
         ),
         actions: [
           TextButton(
             onPressed: () => Get.back(),
-            child: const Text('Cancel'),
+            child: Text('cancel'.tr),
           ),
           FilledButton(
             onPressed: () async {
               Get.back();
               await Get.find<SettingController>().clearSavedLogins();
               Get.snackbar(
-                'Saved Logins',
-                'Cleared successfully',
+                'saved_logins'.tr,
+                'cleared_successfully'.tr,
                 colorText: Colors.white,
                 backgroundColor: Colors.green,
               );
             },
-            child: const Text('Clear'),
+            child: Text('clear'.tr),
           ),
         ],
       ),

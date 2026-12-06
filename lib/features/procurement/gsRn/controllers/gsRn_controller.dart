@@ -885,8 +885,7 @@ class GsRnController extends GetxController with PaginationMixin<GSRNHeader> {
       if (result.isSuccess) {
         Get.back();
         fetchGsrn(resetPage: true);
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showSuccess(result.message);
+        SnackbarHelper.showSuccess(result.message, title: "Success");
       } else {
         showCommonDialog(title: "Error", message: result.message, isError: true);
       }

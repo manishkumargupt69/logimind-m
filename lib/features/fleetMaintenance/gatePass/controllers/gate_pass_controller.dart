@@ -154,9 +154,9 @@ class GatePassController extends GetxController with PaginationMixin<GatePassRec
     );
 
     if (parsed.status?.toLowerCase() != 'success') {
-      final msg = parsed.message ?? 'Failed to load Gate Passes';
+      final msg = parsed.message ?? 'gatePass.failedToLoad'.tr;
       if (items.isEmpty) {
-        showCommonDialog(title: 'Error', message: msg, isError: true);
+        showCommonDialog(title: 'label.error'.tr, message: msg, isError: true);
       }
       throw Exception(msg);
     }

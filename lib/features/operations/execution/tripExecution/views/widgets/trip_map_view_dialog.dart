@@ -228,7 +228,7 @@ class _TripMapViewDialogState extends State<TripMapViewDialog> {
     final destParam = '${destination.latitude},${destination.longitude}';
     final waypointsParam = waypoints.map((w) => '${w.latitude},${w.longitude}').join('|');
 
-    final apiKeys = [MapConstants.olaMapsApiKey, ...MapConstants.fallbackApiKeys];
+    final apiKeys = MapConstants.allApiKeys;
     bool requestSucceeded = false;
 
     for (final key in apiKeys) {

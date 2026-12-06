@@ -1,3 +1,5 @@
+import 'package:transportation/core/constants/uom_enums.dart';
+
 class ConsolidationGhuDetail {
   final String id;
   final String ghuid;
@@ -9,7 +11,10 @@ class ConsolidationGhuDetail {
   final num? quantity;
   final num? weight;
   final num? totalWeight;
+  final num? volume;
   final num? totalVolume;
+  final String? weightUom;
+  final String? volumeUom;
   String? parentGcNumber;
   String? parentGcId;
   String? parentDocType;
@@ -21,6 +26,7 @@ class ConsolidationGhuDetail {
   String? parentStatus;
   bool scan;
   bool damage;
+  int depsCount;
 
   ConsolidationGhuDetail({
     required this.id,
@@ -33,7 +39,10 @@ class ConsolidationGhuDetail {
     this.quantity,
     this.weight,
     this.totalWeight,
+    this.volume,
     this.totalVolume,
+    this.weightUom,
+    this.volumeUom,
     this.parentGcNumber,
     this.parentGcId,
     this.parentDocType,
@@ -45,7 +54,71 @@ class ConsolidationGhuDetail {
     this.parentStatus,
     this.scan = false,
     this.damage = false,
+    this.depsCount = 0,
   });
+
+  /// Returns unit weight per package. Falls back to calculating totalWeight / quantity if weight is missing.
+  num get unitWeight {
+    if (weight != null && weight! > 0) return _cleanNum(weight!);
+    final qty = (quantity != null && quantity! > 0) ? quantity! : 1;
+    if (totalWeight != null && totalWeight! > 0) {
+      return _cleanNum(totalWeight! / qty);
+    }
+    return 0;
+  }
+
+  /// Returns unit volume per package. Falls back to calculating totalVolume / quantity if volume is missing.
+  num get unitVolume {
+    if (volume != null && volume! > 0) return _cleanNum(volume!);
+    final qty = (quantity != null && quantity! > 0) ? quantity! : 1;
+    if (totalVolume != null && totalVolume! > 0) {
+      return _cleanNum(totalVolume! / qty);
+    }
+    return 0;
+  }
+
+  /// Returns unit weight normalized to base KG according to incoming [weightUom].
+  num get baseUnitWeightKg {
+    final w = unitWeight;
+    if (w <= 0) return 0;
+    final source = WeightUnit.fromIncomingUom(weightUom, fallback: WeightUnit.kg);
+    return w * source.toBaseKg;
+  }
+
+  /// Returns unit volume normalized to base CFT according to incoming [volumeUom].
+  num get baseUnitVolumeCft {
+    final v = unitVolume;
+    if (v <= 0) return 0;
+    final source = VolumeUnit.fromIncomingUom(volumeUom, fallback: VolumeUnit.cft);
+    return v * source.toBaseCft;
+  }
+
+  /// Returns total weight across all packages in this detail.
+  num get effectiveTotalWeight {
+    if (totalWeight != null && totalWeight! > 0) return totalWeight!;
+    if (weight != null && weight! > 0) {
+      final qty = (quantity != null && quantity! > 0) ? quantity! : 1;
+      return weight! * qty;
+    }
+    return 0;
+  }
+
+  /// Returns total volume across all packages in this detail.
+  num get effectiveTotalVolume {
+    if (totalVolume != null && totalVolume! > 0) return totalVolume!;
+    if (volume != null && volume! > 0) {
+      final qty = (quantity != null && quantity! > 0) ? quantity! : 1;
+      return volume! * qty;
+    }
+    return 0;
+  }
+
+  static num _cleanNum(num value) {
+    if (value == value.roundToDouble()) {
+      return value.toInt();
+    }
+    return double.parse(value.toStringAsFixed(2));
+  }
 
   /// Returns the labelSerial / ghuSrNo if available, otherwise falls back to ghuCode.
   String get displayPackageNumber {
@@ -92,6 +165,13 @@ class ConsolidationGhuDetail {
         ? explicitSrNo
         : (parsedSerials.isNotEmpty ? parsedSerials.first : null);
 
+    int count = 0;
+    if (json['depsCount'] is num) {
+      count = (json['depsCount'] as num).toInt();
+    } else if (json['damage'] == true) {
+      count = 1;
+    }
+
     return ConsolidationGhuDetail(
       id: json['id']?.toString() ?? '',
       ghuid: json['ghuid']?.toString() ?? '',
@@ -101,9 +181,14 @@ class ConsolidationGhuDetail {
       ghuSrNo: effectiveSrNo,
       labelSerials: parsedSerials,
       quantity: json['quantity'] as num?,
-      weight: json['weight'] as num?,
+      weight: (json['weight'] ?? json['unitWeight']) as num?,
       totalWeight: json['totalWeight'] as num?,
+      volume: (json['volume'] ?? json['unitVolume']) as num?,
       totalVolume: json['totalVolume'] as num?,
+      weightUom: json['weightUom']?.toString() ??
+          json['uom']?.toString() ??
+          json['loadWeightUom']?.toString(),
+      volumeUom: json['volumeUom']?.toString(),
       parentGcNumber: json['parentGcNumber']?.toString(),
       parentGcId: json['parentGcId']?.toString(),
       parentDocType: json['parentDocType']?.toString(),
@@ -114,7 +199,8 @@ class ConsolidationGhuDetail {
       parentNextLocationCode: json['parentNextLocationCode']?.toString(),
       parentStatus: json['parentStatus']?.toString(),
       scan: json['scan'] == true,
-      damage: json['damage'] == true,
+      damage: json['damage'] == true || count > 0,
+      depsCount: count,
     );
   }
 
@@ -130,12 +216,16 @@ class ConsolidationGhuDetail {
       'quantity': quantity,
       'weight': weight,
       'totalWeight': totalWeight,
+      'volume': volume,
       'totalVolume': totalVolume,
+      'weightUom': weightUom,
+      'volumeUom': volumeUom,
       'parentGcNumber': parentGcNumber,
       'parentGcId': parentGcId,
       'parentDocType': parentDocType,
       'scan': scan,
       'damage': damage,
+      'depsCount': depsCount,
     };
   }
 }
@@ -153,6 +243,8 @@ class ConsolidationGc {
   final int? totalPackages;
   final num? totalWeight;
   final num? totalVolume;
+  final String? weightUom;
+  final String? volumeUom;
   final String? customerName;
   final String? consignorName;
   final String? consigneeName;
@@ -173,6 +265,8 @@ class ConsolidationGc {
     this.totalPackages,
     this.totalWeight,
     this.totalVolume,
+    this.weightUom,
+    this.volumeUom,
     this.customerName,
     this.consignorName,
     this.consigneeName,
@@ -191,6 +285,10 @@ class ConsolidationGc {
     final nextLocationName = json['nextLocationName']?.toString();
     final nextLocationCode = json['nextLocationCode']?.toString();
     final status = json['status']?.toString();
+    final gcWeightUom = json['weightUom']?.toString() ??
+        json['loadWeightUom']?.toString() ??
+        json['uom']?.toString();
+    final gcVolumeUom = json['volumeUom']?.toString();
 
     final List<ConsolidationGhuDetail> detailsList = [];
     final rawDetails = json['details'] as List?;
@@ -208,6 +306,11 @@ class ConsolidationGc {
         baseMap['parentNextLocationName'] = nextLocationName;
         baseMap['parentNextLocationCode'] = nextLocationCode;
         baseMap['parentStatus'] = status;
+        baseMap['weightUom'] = baseMap['weightUom'] ??
+            baseMap['uom'] ??
+            baseMap['loadWeightUom'] ??
+            gcWeightUom;
+        baseMap['volumeUom'] = baseMap['volumeUom'] ?? gcVolumeUom;
 
         final rawLabelSerials = baseMap['labelSerials'];
         if (rawLabelSerials is List && rawLabelSerials.isNotEmpty) {
@@ -234,22 +337,37 @@ class ConsolidationGc {
               if (itemEntry['damage'] != null) {
                 serialMap['damage'] = itemEntry['damage'] == true;
               }
+              if (itemEntry['depsCount'] is num) {
+                serialMap['depsCount'] = (itemEntry['depsCount'] as num).toInt();
+              }
               if (itemEntry['weight'] is num) {
                 serialMap['weight'] = itemEntry['weight'];
                 serialMap['totalWeight'] = itemEntry['weight'];
               }
               if (itemEntry['volume'] is num) {
+                serialMap['volume'] = itemEntry['volume'];
                 serialMap['totalVolume'] = itemEntry['volume'];
+              }
+              if (itemEntry['weightUom'] != null || itemEntry['uom'] != null) {
+                serialMap['weightUom'] = itemEntry['weightUom']?.toString() ??
+                    itemEntry['uom']?.toString();
+              }
+              if (itemEntry['volumeUom'] != null) {
+                serialMap['volumeUom'] = itemEntry['volumeUom']?.toString();
               }
             }
 
             if (count > 1) {
               serialMap['quantity'] = 1;
               if (itemEntry is! Map || itemEntry['weight'] == null) {
-                serialMap['totalWeight'] = unitWt ?? (totalWt != null ? totalWt / count : null);
+                final effectiveUnitWt = unitWt ?? (totalWt != null ? totalWt / count : null);
+                serialMap['weight'] = effectiveUnitWt;
+                serialMap['totalWeight'] = effectiveUnitWt;
               }
               if (itemEntry is! Map || itemEntry['volume'] == null) {
-                serialMap['totalVolume'] = totalVol != null ? totalVol / count : null;
+                final effectiveUnitVol = totalVol != null ? totalVol / count : null;
+                serialMap['volume'] = effectiveUnitVol;
+                serialMap['totalVolume'] = effectiveUnitVol;
               }
             }
 
@@ -274,6 +392,8 @@ class ConsolidationGc {
       totalPackages: json['totalPackages'] is num ? (json['totalPackages'] as num).toInt() : null,
       totalWeight: json['totalWeight'] as num?,
       totalVolume: json['totalVolume'] as num?,
+      weightUom: gcWeightUom,
+      volumeUom: gcVolumeUom,
       customerName: customerName,
       consignorName: consignorName,
       consigneeName: consigneeName,
@@ -297,6 +417,8 @@ class ConsolidationGc {
       'totalPackages': totalPackages,
       'totalWeight': totalWeight,
       'totalVolume': totalVolume,
+      'weightUom': weightUom,
+      'volumeUom': volumeUom,
       'customerName': customerName,
       'consignorName': consignorName,
       'consigneeName': consigneeName,

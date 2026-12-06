@@ -294,7 +294,42 @@ class TripPlanningFormController extends GetxController {
           selectedLegBehaviours.assignAll(['Pickup and Delivery']);
         }
 
-        selectedTripPlanStartDate.value = DateTime.now();
+        if (args['transportMode'] != null && args['transportMode'].toString().isNotEmpty) {
+          selectedTransportMode.value = args['transportMode'].toString();
+        }
+        if (args['legBehaviour'] != null && args['legBehaviour'].toString().isNotEmpty) {
+          selectedLegBehaviours.assignAll([args['legBehaviour'].toString()]);
+        }
+        if (args['source'] != null && args['source'].toString().isNotEmpty) {
+          selectedSource.value = args['source'].toString();
+          if (args['sourceData'] is Map<String, dynamic>) {
+            selectedSourceData.value = args['sourceData'];
+          } else if (args['sourceData'] is Map) {
+            selectedSourceData.value = Map<String, dynamic>.from(args['sourceData']);
+          }
+        } else if (firstJob.from != null && firstJob.from!.isNotEmpty) {
+          selectedSource.value = firstJob.from;
+        }
+        if (args['destination'] != null && args['destination'].toString().isNotEmpty) {
+          selectedDestination.value = args['destination'].toString();
+          if (args['destinationData'] is Map<String, dynamic>) {
+            selectedDestinationData.value = args['destinationData'];
+          } else if (args['destinationData'] is Map) {
+            selectedDestinationData.value = Map<String, dynamic>.from(args['destinationData']);
+          }
+        } else if (firstJob.to != null && firstJob.to!.isNotEmpty) {
+          selectedDestination.value = firstJob.to;
+        }
+        if (args['startDate'] is DateTime) {
+          selectedTripPlanStartDate.value = args['startDate'];
+        } else {
+          selectedTripPlanStartDate.value = DateTime.now();
+        }
+        _originalSource = selectedSource.value;
+        _originalDestination = selectedDestination.value;
+        _originalTransportMode = selectedTransportMode.value;
+        _originalLegBehaviours = List<String>.from(selectedLegBehaviours);
+        _originalTripPlanStartDate = selectedTripPlanStartDate.value;
 
         plannedJobs.assignAll(initialJobs);
         originalPrefilledJobs.assignAll(initialJobs);

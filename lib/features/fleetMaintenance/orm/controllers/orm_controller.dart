@@ -57,9 +57,9 @@ class OrmController extends GetxController with PaginationMixin<OrmRecord> {
     );
 
     if (parsed.status?.toLowerCase() != 'success') {
-      final msg = parsed.message ?? 'Failed to load On-Road Maintenance';
+      final msg = parsed.message ?? 'orm.failedToLoad'.tr;
       if (items.isEmpty) {
-        showCommonDialog(title: 'Error', message: msg, isError: true);
+        showCommonDialog(title: 'label.error'.tr, message: msg, isError: true);
       }
       throw Exception(msg);
     }
@@ -132,26 +132,25 @@ class OrmController extends GetxController with PaginationMixin<OrmRecord> {
     try {
       final res = await _repository.completeOrm(id);
       if (res is Map && res['status']?.toString().toLowerCase() == 'success') {
-        final msg = res['message']?.toString() ??
-            'ORM marked as Complete successfully';
+        final msg = res['message']?.toString() ?? 'info.ormCompleted'.tr;
         await refreshList();
         showCommonDialog(
-          title: 'Success',
+          title: 'common.success'.tr,
           message: msg,
         );
       } else {
         final msg = res is Map
-            ? (res['message']?.toString() ?? 'Failed to complete ORM')
-            : 'Failed to complete ORM';
+            ? (res['message']?.toString() ?? 'errorMessages.failedToCompleteORM'.tr)
+            : 'errorMessages.failedToCompleteORM'.tr;
         showCommonDialog(
-          title: 'Error',
+          title: 'label.error'.tr,
           message: msg,
           isError: true,
         );
       }
     } catch (e) {
       showCommonDialog(
-        title: 'Error',
+        title: 'label.error'.tr,
         message: e.toString(),
         isError: true,
       );

@@ -56,8 +56,7 @@ class TraceTyreController extends GetxController {
       debugPrint("TraceTyreController.fetchTyreDetails error: $e");
       final msg = e.toString().replaceAll('Exception: ', '');
       errorMessage.value = msg;
-      SnackbarHelper.clearAll();
-      SnackbarHelper.showError(msg);
+      SnackbarHelper.showError(msg, title: "Error");
     } finally {
       isLoading.value = false;
     }

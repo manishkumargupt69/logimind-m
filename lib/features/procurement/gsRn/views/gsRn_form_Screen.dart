@@ -649,8 +649,7 @@ class GsRnFormScreen extends StatelessWidget {
 
                           if (!isEdit) {
                             controller.lineItems.add(lineItem.clone());
-                            SnackbarHelper.clearAll();
-                            SnackbarHelper.showSuccess("Item added successfully");
+                            SnackbarHelper.showSuccess("Item added successfully", title: "Success");
                             // Reset for next item
                             lineItem.resetAll();
                           } else {

@@ -143,6 +143,7 @@ class _DepsResponsiblePersonDialogState extends State<DepsResponsiblePersonDialo
         Navigator.of(context).pop();
         SnackbarHelper.showSuccess(
           isEdit ? 'Responsible person updated' : 'Responsible person added',
+          title: "Success",
         );
       },
       content: SingleChildScrollView(

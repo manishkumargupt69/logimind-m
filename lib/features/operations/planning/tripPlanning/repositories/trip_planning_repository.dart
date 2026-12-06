@@ -5,6 +5,7 @@ import 'package:transportation/core/services/api/api_service.dart';
 import 'package:transportation/core/services/api/endpoints.dart';
 import '../models/bid_summary_model.dart';
 import '../models/tripPlanningModels.dart';
+import 'package:transportation/core/constants/map_constants.dart';
 
 class TripPlanningRepository {
   final ApiService _apiService;
@@ -103,8 +104,7 @@ class TripPlanningRepository {
           'select': {'nameCode': true}
         },
         'tripHandlers': {
-          'select': {
-            'ownershipType': true,
+          'include': {
             'vendor': {
               'select': {
                 'id': true,
@@ -112,9 +112,7 @@ class TripPlanningRepository {
                 'code': true,
                 'nameCode': true,
               }
-            }
-          },
-          'include': {
+            },
             'bid': {
               'include': {
                 'bidSuppliers': {
@@ -141,8 +139,7 @@ class TripPlanningRepository {
           }
         },
         'tripEquipments': {
-          'select': {
-            'ownershipType': true,
+          'include': {
             'vendor': {
               'select': {
                 'id': true,
@@ -150,9 +147,7 @@ class TripPlanningRepository {
                 'code': true,
                 'nameCode': true,
               }
-            }
-          },
-          'include': {
+            },
             'bid': {
               'include': {
                 'bidSuppliers': {
@@ -559,9 +554,7 @@ class TripPlanningRepository {
     required String destination,
     required String waypointsParam,
   }) async {
-    final apiKey = Endpoints.olaMapsApiKey.isNotEmpty
-        ? Endpoints.olaMapsApiKey
-        : '4x7VDkY21b4pOhhG6EPkljSQ5AnpptLGIrsRvE36';
+    final apiKey = MapConstants.olaMapsApiKey;
 
     final String olaUrl = 'https://api.olamaps.io/routing/v1/directions/basic'
         '?api_key=$apiKey'
@@ -574,7 +567,9 @@ class TripPlanningRepository {
         '&language=en'
         '&route_preference=fastest';
 
-    debugPrint("Ola Maps URL: $olaUrl");
+    debugPrint(
+      "Ola Maps URL: ${apiKey.isNotEmpty ? olaUrl.replaceAll(apiKey, '***') : olaUrl}",
+    );
 
     final olaRes = await _apiService.postJson(
       Uri.parse(olaUrl),

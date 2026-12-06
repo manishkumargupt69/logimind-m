@@ -131,7 +131,7 @@ class CustomTextField extends StatelessWidget {
         if (label != null) ...[
           RichText(
             text: TextSpan(
-              text: label!.toUpperCase(),
+              text: label!.replaceAll('*', '').trim().toUpperCase(),
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 fontSize: 10,
@@ -139,10 +139,13 @@ class CustomTextField extends StatelessWidget {
                 color: theme.colorScheme.primary,
               ),
               children: [
-                if (isRequired)
+                if (isRequired || label!.contains('*'))
                   TextSpan(
                     text: ' *',
-                    style: TextStyle(color: theme.colorScheme.error),
+                    style: TextStyle(
+                      color: theme.colorScheme.error,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
               ],
             ),

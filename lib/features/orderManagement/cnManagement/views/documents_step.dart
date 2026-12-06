@@ -108,39 +108,6 @@ class DocumentsStep extends StatelessWidget {
     }
   }
 
-  // Helper to build a mini thumbnail preview with a close/delete button overlay
-  Widget _buildMiniFilePreview(String path, VoidCallback onDelete) {
-    return Stack(
-      children: [
-        Container(
-          margin: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: _buildImagePreview(path, 60), // Shows 60x60 thumbnail
-          ),
-        ),
-        Positioned(
-          top: 0,
-          right: 0,
-          child: GestureDetector(
-            onTap: onDelete,
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(
-                color: Colors.red,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.close, size: 12, color: Colors.white),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 
   Widget _buildInfoCol(
     String title,
@@ -580,15 +547,69 @@ class DocumentsStep extends StatelessWidget {
                             ),
                             const SizedBox(height: 16),
 
-                            // File Picker Action (Upload Files Button)
+                            // File Picker & Uploaded Files (Common CustomUploadField)
                             Obx(() {
-                              final typeSelected = (controller.selectedTransactionDocumentId.value ?? '').isNotEmpty;
+                              final typeSelected =
+                                  (controller.selectedTransactionDocumentId.value ?? '').isNotEmpty;
+                              final editIdx = controller.editingDocumentIndex.value;
+                              final existingDoc = (editIdx != null &&
+                                      editIdx >= 0 &&
+                                      editIdx < controller.documents.length)
+                                  ? controller.documents[editIdx]
+                                  : null;
+                              final rawExistingFiles = (existingDoc != null &&
+                                      existingDoc['files'] is List)
+                                  ? (existingDoc['files'] as List)
+                                  : const [];
+                              final remoteExistingFiles = rawExistingFiles
+                                  .whereType<Map>()
+                                  .where((f) {
+                                    final p = f['path']?.toString() ?? '';
+                                    return p.startsWith('http') || p.isEmpty;
+                                  })
+                                  .toList();
+
+                              final docTypeLabel =
+                                  existingDoc?['transactionDocument']?.toString().trim() ??
+                                      'Document';
+                              final docNumLabel =
+                                  existingDoc?['documentNumber']?.toString().trim();
+
+                              final existingItems = remoteExistingFiles.map((f) {
+                                final path = f['path']?.toString() ?? '';
+                                final fileName = f['name']?.toString().trim() ?? '';
+                                return UploadAttachmentItem(
+                                  url: path,
+                                  title: docTypeLabel.isNotEmpty
+                                      ? docTypeLabel
+                                      : (fileName.isNotEmpty ? fileName : 'Document'),
+                                  subtitle: docNumLabel,
+                                );
+                              }).toList();
+
+                              final localFiles = controller.documentFiles.toList();
+
                               return AnimatedBuilder(
                                 animation: controller.documentNumberController,
                                 builder: (context, _) {
-                                  final enabled = typeSelected && controller.documentNumberController.text.trim().isNotEmpty;
-                                  return ElevatedButton.icon(
-                                    onPressed: enabled
+                                  final docNoFilled = controller
+                                      .documentNumberController.text
+                                      .trim()
+                                      .isNotEmpty;
+                                  final enabled = typeSelected && docNoFilled;
+                                  final subtitle = !typeSelected
+                                      ? 'Select document type first'
+                                      : (!docNoFilled
+                                          ? 'Enter document number first'
+                                          : 'Tap to choose camera or files');
+
+                                  return CustomUploadField(
+                                    label: 'Upload Files',
+                                    subtitle: subtitle,
+                                    isWarningSubtitle: !enabled,
+                                    existingFiles: existingItems,
+                                    files: localFiles,
+                                    onTap: enabled
                                         ? () => controller.pickDocumentFile(context)
                                         : () {
                                             SnackbarHelper.showWarning(
@@ -596,92 +617,36 @@ class DocumentsStep extends StatelessWidget {
                                               title: 'Error',
                                             );
                                           },
-                                    icon: const Icon(Icons.upload_file, size: 16),
-                                    label: const Text('Upload Files', style: TextStyle(fontWeight: FontWeight.bold)),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: enabled ? colorScheme.primary : Colors.grey.shade300,
-                                      foregroundColor: enabled ? Colors.white : Colors.grey.shade500,
-                                      elevation: 0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                    ),
+                                    onRemoveExisting: (idx) {
+                                      if (existingDoc == null ||
+                                          idx < 0 ||
+                                          idx >= remoteExistingFiles.length) {
+                                        return;
+                                      }
+                                      final f = remoteExistingFiles[idx];
+                                      final path = f['path']?.toString() ?? '';
+                                      final fileId = f['id']?.toString() ?? '';
+                                      if (fileId.isNotEmpty &&
+                                          path.startsWith('http')) {
+                                        controller.deleteAttachment(fileId);
+                                      }
+                                      final filesList =
+                                          List<Map<String, dynamic>>.from(
+                                        existingDoc['files'],
+                                      );
+                                      filesList.remove(f);
+                                      existingDoc['files'] = filesList;
+                                      controller.update();
+                                      controller.documents.refresh();
+                                    },
+                                    onRemove: (idx) {
+                                      if (idx >= 0 &&
+                                          idx < controller.documentFiles.length) {
+                                        controller.documentFiles.removeAt(idx);
+                                      }
+                                    },
                                   );
                                 },
-                              );
-                            }),
-                            const SizedBox(height: 16),
-
-                            // Uploaded Files / Mini Previews Area
-                            Obx(() {
-                              final editIdx = controller.editingDocumentIndex.value;
-                              final existingDoc = (editIdx != null && editIdx >= 0 && editIdx < controller.documents.length)
-                                  ? controller.documents[editIdx]
-                                  : null;
-                              final existingFiles = (existingDoc != null && existingDoc['files'] is List)
-                                  ? (existingDoc['files'] as List)
-                                  : [];
-
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'UPLOADED FILES',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  if (controller.documentFiles.isEmpty && existingFiles.isEmpty)
-                                    Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.all(14),
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: theme.colorScheme.outlineVariant,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        'No files uploaded',
-                                        style: theme.textTheme.bodyMedium?.copyWith(
-                                          color: theme.colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    )
-                                  else
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: [
-                                        // A. Remote files
-                                        ...existingFiles.map((f) {
-                                          if (f is! Map) return const SizedBox.shrink();
-                                          final path = f['path']?.toString() ?? '';
-                                          final fileId = f['id']?.toString() ?? '';
-                                          final docToUpdate = existingDoc!;
-                                          return _buildMiniFilePreview(path, () {
-                                            if (fileId.isNotEmpty && path.startsWith('http')) {
-                                              controller.deleteAttachment(fileId);
-                                            }
-                                            final filesList = List<Map<String, dynamic>>.from(docToUpdate['files']);
-                                            filesList.remove(f);
-                                            docToUpdate['files'] = filesList;
-                                            controller.update();
-                                            controller.documents.refresh();
-                                          });
-                                        }),
-                                        // B. Local files
-                                        ...controller.documentFiles.map(
-                                          (f) => _buildMiniFilePreview(f.path, () {
-                                            controller.documentFiles.remove(f);
-                                          }),
-                                        ),
-                                      ],
-                                    ),
-                                ],
                               );
                             }),
                           ],

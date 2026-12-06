@@ -169,8 +169,10 @@ class TripSheetController extends GetxController with PaginationMixin<TripSheetM
       if (response != null && response['status'] == 'success') {
         Get.back();
         refreshList();
-        SnackbarHelper.clearAll();
-        SnackbarHelper.showSuccess(isEditMode.value ? "Trip Sheet updated successfully" : "Trip Sheet created successfully");
+        SnackbarHelper.showSuccess(
+          isEditMode.value ? "Trip Sheet updated successfully" : "Trip Sheet created successfully",
+          title: "Success",
+        );
         resetForm();
       } else {
         showCommonDialog(

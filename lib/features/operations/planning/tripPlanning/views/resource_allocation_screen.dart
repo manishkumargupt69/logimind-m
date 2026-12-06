@@ -125,6 +125,8 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
   DateTime? _selectedHandlersLastResponseDate;
   final TextEditingController _handlersRemarksController = TextEditingController();
   final List<_HandlerEntry> _handlerEntries = [];
+  List<dynamic> _handlerVendors = [];
+  bool _isLoadingHandlerVendors = false;
 
   // Equipment tab state variables
   DateTime? _selectedEquipmentLastResponseDate;
@@ -140,6 +142,17 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
   DateTime? _selectedLastResponseDate;
   final TextEditingController _remarksController = TextEditingController();
   final TextEditingController _askingPriceController = TextEditingController();
+
+  void _onSharedLastResponseDateChanged(DateTime? dt) {
+    setState(() {
+      _selectedLastResponseDate = dt;
+      _selectedHandlersLastResponseDate = dt;
+      _selectedEquipmentLastResponseDate = dt;
+      _showLastResponseDateValidationError = false;
+      _showHandlersLastResponseDateValidationError = false;
+      _showEquipmentLastResponseDateValidationError = false;
+    });
+  }
 
   // Validation flags
   bool _showVehicleDriverValidationError = false;
@@ -245,6 +258,14 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
       if (bidMap != null) {
         _handlersRemarksController.text = bidMap['remark']?.toString() ?? '';
         _selectedHandlersLastResponseDate = bidMap['lastResponseDate'] != null ? DateTime.tryParse(bidMap['lastResponseDate'].toString()) : null;
+        final bidSups = bidMap['bidSuppliers'] as List?;
+        if (bidSups != null) {
+          _handlerVendors = bidSups
+              .map((bs) => bs['vendor'])
+              .where((v) => v != null)
+              .map((v) => Map<String, dynamic>.from(v as Map))
+              .toList();
+        }
       }
       
       _handlerEntries.clear();
@@ -303,6 +324,14 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
       if (bidMap != null) {
         _equipmentRemarksController.text = bidMap['remark']?.toString() ?? '';
         _selectedEquipmentLastResponseDate = bidMap['lastResponseDate'] != null ? DateTime.tryParse(bidMap['lastResponseDate'].toString()) : null;
+        final bidSups = bidMap['bidSuppliers'] as List?;
+        if (bidSups != null) {
+          _equipmentVendors = bidSups
+              .map((bs) => bs['vendor'])
+              .where((v) => v != null)
+              .map((v) => Map<String, dynamic>.from(v as Map))
+              .toList();
+        }
       }
       
       _equipmentEntries.clear();
@@ -336,6 +365,15 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
         }
       }
     }
+
+    final initialDate = _selectedLastResponseDate ??
+        _selectedHandlersLastResponseDate ??
+        _selectedEquipmentLastResponseDate;
+    if (initialDate != null) {
+      _selectedLastResponseDate = initialDate;
+      _selectedHandlersLastResponseDate = initialDate;
+      _selectedEquipmentLastResponseDate = initialDate;
+    }
   }
 
   @override
@@ -347,6 +385,7 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
       _routeLocations = _extractLocationsFromTrip(trip);
       _initializeFromTrip();
       _fetchVendors();
+      _fetchHandlerVendors();
       _fetchEquipmentVendors();
       _fetchRouteLocations();
     } else {
@@ -380,6 +419,25 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
     } finally {
       setState(() {
         _isLoadingVendors = false;
+      });
+    }
+  }
+
+  Future<void> _fetchHandlerVendors() async {
+    setState(() {
+      _isLoadingHandlerVendors = true;
+    });
+
+    try {
+      final data = await _repository.fetchApprovedVendors(trip.branchId);
+      setState(() {
+        _handlerVendors = data;
+      });
+    } catch (e) {
+      debugPrint("Error fetching handler vendors: $e");
+    } finally {
+      setState(() {
+        _isLoadingHandlerVendors = false;
       });
     }
   }
@@ -476,18 +534,20 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
     }
 
     // Verify all handler entries have completed handler details
-    for (var entry in _handlerEntries) {
-      final totalCount = entry.count ?? 0;
-      final filledCount = entry.details.where((d) => d.employeeId != null).length;
-      if (filledCount != totalCount) {
-        hasError = true;
-        Get.snackbar(
-          "Details Required",
-          "Please fill in all handler details under the Handlers list.",
-          backgroundColor: Colors.redAccent,
-          colorText: Colors.white,
-        );
-        break;
+    if (_selectedHandlersOwnership == 'Own') {
+      for (var entry in _handlerEntries) {
+        final totalCount = entry.count ?? 0;
+        final filledCount = entry.details.where((d) => d.employeeId != null).length;
+        if (filledCount != totalCount) {
+          hasError = true;
+          Get.snackbar(
+            "Details Required",
+            "Please fill in all handler details under the Handlers list.",
+            backgroundColor: Colors.redAccent,
+            colorText: Colors.white,
+          );
+          break;
+        }
       }
     }
 
@@ -545,7 +605,7 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
         "remarks": _remarksController.text,
         "suppliers": _vendors.map((v) => {
           "vendorId": v['id'],
-          "bidSupplierName": v['name'] ?? v['contactPerson'],
+          "bidSupplierName": v['contactPerson'] ?? v['name'] ?? '',
           "bidSupplierEmail": v['email'],
           "bidSupplierPhone": v['mobile']
         }).toList(),
@@ -570,8 +630,21 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
         if (_selectedHandlersLastResponseDate != null)
           "lastResponseDate": _selectedHandlersLastResponseDate!.toUtc().toIso8601String(),
         "remarks": _handlersRemarksController.text,
+        "suppliers": _handlerVendors.map((v) => {
+          "vendorId": v['id'],
+          "bidSupplierName": v['contactPerson'] ?? v['name'] ?? '',
+          "bidSupplierEmail": v['email'] ?? '',
+          "bidSupplierPhone": v['mobile'] ?? v['phoneNumber'] ?? v['phone'] ?? ''
+        }).toList(),
+      }); /*
+        "suppliers": _vendors.map((v) => {
+          "vendorId": v['id'],
+          "bidSupplierName": v['contactPerson'] ?? v['name'] ?? '',
+          "bidSupplierEmail": v['email'],
+          "bidSupplierPhone": v['mobile'] ?? v['phoneNumber'] ?? v['phone'] ?? ''
+        }).toList(),
       });
-    } else if (_selectedHandlersOwnership == 'Dedicated') {
+*/    } else if (_selectedHandlersOwnership == 'Dedicated') {
       handlersPayload.addAll({
         "vendorId": _selectedHandlersVendorId,
       });
@@ -588,7 +661,7 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
           "timeTo": entry.timeTo?.toUtc().toIso8601String(),
         };
 
-        if (_selectedHandlersOwnership == 'Dedicated' || _selectedHandlersOwnership == 'Own') {
+        if (_selectedHandlersOwnership == 'Own') {
           detailMap["handlerInfo"] = entry.details.map((d) => {
             "employeeName": d.employeeData?['nameCode'] ?? d.employeeData?['fullName'] ?? '',
             "employeeContact": d.contactNumber ?? '',
@@ -613,6 +686,12 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
         if (_selectedEquipmentLastResponseDate != null)
           "lastResponseDate": _selectedEquipmentLastResponseDate!.toUtc().toIso8601String(),
         "remarks": _equipmentRemarksController.text,
+        "suppliers": _equipmentVendors.map((v) => {
+          "vendorId": v['id'],
+          "bidSupplierName": v['contactPerson'] ?? v['name'] ?? '',
+          "bidSupplierEmail": v['email'],
+          "bidSupplierPhone": v['mobile'] ?? v['phoneNumber'] ?? v['phone'] ?? ''
+        }).toList(),
       });
     } else if (_selectedEquipmentOwnership == 'Dedicated') {
       equipmentsPayload.addAll({
@@ -656,9 +735,8 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
       "tripId": trip.id,
       if (_selectedVehicleDriverOwnership == 'Own' && tripSheetId != null && tripSheetId.isNotEmpty)
         "tripSheetId": tripSheetId,
-      if ((_selectedVehicleDriverOwnership == 'Contracted' || _selectedVehicleDriverOwnership == 'Market') &&
-          _selectedLastResponseDate != null)
-        "lastResponseDate": _selectedLastResponseDate!.toUtc().toIso8601String(),
+      if ((_selectedLastResponseDate ?? _selectedHandlersLastResponseDate ?? _selectedEquipmentLastResponseDate) != null)
+        "lastResponseDate": (_selectedLastResponseDate ?? _selectedHandlersLastResponseDate ?? _selectedEquipmentLastResponseDate)!.toUtc().toIso8601String(),
       if (handlersPayload.isNotEmpty) "handlers": handlersPayload,
       if (equipmentsPayload.isNotEmpty) "equipments": equipmentsPayload,
       if (vehicleSuppliersPayload != null)
@@ -683,7 +761,19 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
         Navigator.pop(context); // Close loading dialog
       }
 
-      if (response != null && response['status'] == 'success') {
+      final isSuccess = response != null &&
+          (response['status'] == 'success' ||
+              response['status'] == 200 ||
+              response['statusCode'] == 200 ||
+              response['success'] == true ||
+              response['data'] != null ||
+              response['id'] != null);
+
+      if (isSuccess) {
+        if (mounted) {
+          Navigator.of(context).pop(true);
+        }
+
         Get.snackbar(
           "Success",
           "Allocation updated successfully.",
@@ -694,12 +784,10 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
         // Call search-trip API to refresh parent list via controller
         try {
           final tripPlanningController = Get.find<TripPlanningController>();
-          await tripPlanningController.refreshList();
+          tripPlanningController.refreshList();
         } catch (e) {
           debugPrint("Failed to refresh trip list: $e");
         }
-
-        Get.back(result: true);
       } else {
         final errorMsg = response?['message'] ?? 'Failed to submit resource allocation';
         Get.snackbar(
@@ -781,12 +869,7 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
                       askingPriceController: _askingPriceController,
                       showAskingPriceError: _showAskingPriceValidationError,
                       selectedLastResponseDate: _selectedLastResponseDate,
-                      onLastResponseDateChanged: (dt) {
-                        setState(() {
-                          _selectedLastResponseDate = dt;
-                          _showLastResponseDateValidationError = false;
-                        });
-                      },
+                      onLastResponseDateChanged: _onSharedLastResponseDateChanged,
                       showLastResponseDateError: _showLastResponseDateValidationError,
                       remarksController: _remarksController,
                       vendors: _vendors,
@@ -947,15 +1030,20 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
                       },
                       showVendorError: _showHandlersVendorValidationError,
                       selectedLastResponseDate: _selectedHandlersLastResponseDate,
-                      onLastResponseDateChanged: (dt) {
-                        setState(() {
-                          _selectedHandlersLastResponseDate = dt;
-                          _showHandlersLastResponseDateValidationError = false;
-                        });
-                      },
+                      onLastResponseDateChanged: _onSharedLastResponseDateChanged,
                       showLastResponseDateError: _showHandlersLastResponseDateValidationError,
                       remarksController: _handlersRemarksController,
                       handlerEntries: _handlerEntries,
+                      onEntriesChanged: () => setState(() {}),
+                      vendors: _handlerVendors,
+                      isLoadingVendors: _isLoadingHandlerVendors,
+                      onFetchVendors: _fetchHandlerVendors,
+                      onDeleteVendor: (index) {
+                        setState(() {
+                          _handlerVendors.removeAt(index);
+                        });
+                      },
+                    ), /*
                       onEntriesChanged: () => setState(() {}),
                       vendors: _vendors,
                       isLoadingVendors: _isLoadingVendors,
@@ -966,7 +1054,7 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
                         });
                       },
                     ),
-                    ResourceAllocationEquipmentTab(
+*/                    ResourceAllocationEquipmentTab(
                       trip: trip,
                       routeLocations: _routeLocations,
                       selectedOwnership: _selectedEquipmentOwnership,
@@ -996,12 +1084,7 @@ class _ResourceAllocationScreenState extends State<ResourceAllocationScreen> {
                       },
                       showVendorError: _showEquipmentVendorValidationError,
                       selectedLastResponseDate: _selectedEquipmentLastResponseDate,
-                      onLastResponseDateChanged: (dt) {
-                        setState(() {
-                          _selectedEquipmentLastResponseDate = dt;
-                          _showEquipmentLastResponseDateValidationError = false;
-                        });
-                      },
+                      onLastResponseDateChanged: _onSharedLastResponseDateChanged,
                       showLastResponseDateError: _showEquipmentLastResponseDateValidationError,
                       remarksController: _equipmentRemarksController,
                       equipmentEntries: _equipmentEntries,

@@ -35,18 +35,22 @@ class GatePassScreen extends GetView<GatePassController> {
         leading: isSelectedMode
             ? IconButton(
                 icon: const Icon(Icons.close, color: Colors.white),
-                tooltip: 'Clear selection',
+                tooltip: 'gatePass.clearSelection'.tr,
                 onPressed: () => controller.selectedGatePassId.value = '',
               )
             : null,
-        title: isSelectedMode ? '1 Selected' : 'Gate Passes',
-        subtitle: isSelectedMode ? null : 'Total $count gate passes',
+        title: isSelectedMode
+            ? 'gatePass.oneSelected'.tr
+            : 'gatePass.title'.tr,
+        subtitle: isSelectedMode
+            ? null
+            : 'gatePass.totalRecords'.trParams({'count': '$count'}),
         customAppBarActions: isSelectedMode
             ? [
                 if (selected != null)
                   IconButton(
                     icon: const Icon(Icons.visibility_outlined, color: Colors.white),
-                    tooltip: 'View Details',
+                    tooltip: 'buttons.viewDetails'.tr,
                     onPressed: () => _openDetails(selected),
                   ),
                 const SizedBox(width: 8),
@@ -59,7 +63,7 @@ class GatePassScreen extends GetView<GatePassController> {
           controller.isSearchVisible.value = false;
         },
         searchBar: CommonSearchBar(
-          hintText: 'Search by GP No, Vendor, Location, Store...',
+          hintText: 'gatePass.searchHint'.tr,
           initialValue: controller.searchQuery.value,
           onSearch: (val) {
             controller.searchQuery.value = val;
@@ -83,14 +87,14 @@ class GatePassScreen extends GetView<GatePassController> {
                   return Row(
                     children: [
                       _buildFilterChip(
-                        label: 'All',
+                        label: 'label.all'.tr,
                         isSelected: current.isEmpty,
                         onTap: () => controller.selectedOrderType.value = '',
                         theme: theme,
                       ),
                       const SizedBox(width: 8),
                       _buildFilterChip(
-                        label: 'Remould',
+                        label: 'gatePass.remould'.tr,
                         isSelected: current.toLowerCase() == 'remould',
                         onTap: () => controller.setOrderTypeFilter('Remould'),
                         theme: theme,
@@ -98,7 +102,7 @@ class GatePassScreen extends GetView<GatePassController> {
                       ),
                       const SizedBox(width: 8),
                       _buildFilterChip(
-                        label: 'Scrap',
+                        label: 'gatePass.scrap'.tr,
                         isSelected: current.toLowerCase() == 'scrap',
                         onTap: () => controller.setOrderTypeFilter('Scrap'),
                         theme: theme,
@@ -106,7 +110,7 @@ class GatePassScreen extends GetView<GatePassController> {
                       ),
                       const SizedBox(width: 8),
                       _buildFilterChip(
-                        label: 'Claim',
+                        label: 'gatePass.claim'.tr,
                         isSelected: current.toLowerCase() == 'claim',
                         onTap: () => controller.setOrderTypeFilter('Claim'),
                         theme: theme,
@@ -125,9 +129,9 @@ class GatePassScreen extends GetView<GatePassController> {
                 items: controller.filteredGatePasses,
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 emptyIcon: Icons.receipt_long_outlined,
-                emptyTitle: 'No Gate Passes found',
+                emptyTitle: 'gatePass.noRecordsFound'.tr,
                 emptySubtitle: controller.errorMessage.value.isEmpty
-                    ? 'Try modifying your search or click refresh.'
+                    ? 'gatePass.tryModifySearch'.tr
                     : controller.errorMessage.value,
                 itemBuilder: (context, item, index) => _GatePassCard(
                   record: item,
@@ -184,60 +188,60 @@ class GatePassScreen extends GetView<GatePassController> {
   Future<void> _showFilterSortSheet(BuildContext context) async {
     final result = await CommonFilterSortSheet.show(
       context,
-      columns: const [
+      columns: [
         FilterColumn(
-          label: 'Order Type',
+          label: 'label.orderType'.tr,
           field: 'orderType',
           type: ColumnDataType.dropdown,
-          options: ['Remould', 'Scrap', 'Claim'],
+          options: const ['Remould', 'Scrap', 'Claim'],
         ),
         FilterColumn(
-          label: 'Gate Pass Number',
+          label: 'label.gpNumber'.tr,
           field: 'gpNumber',
           type: ColumnDataType.text,
         ),
         FilterColumn(
-          label: 'Status',
+          label: 'label.status'.tr,
           field: 'status.codeValue',
           type: ColumnDataType.dropdown,
-          options: ['Draft', 'Pending', 'Submitted', 'Approved', 'Completed', 'Closed', 'Cancelled'],
+          options: const ['Draft', 'Pending', 'Submitted', 'Approved', 'Completed', 'Closed', 'Cancelled'],
         ),
         FilterColumn(
-          label: 'Vendor',
+          label: 'label.vendor'.tr,
           field: 'vendor.nameCode',
           type: ColumnDataType.text,
         ),
         FilterColumn(
-          label: 'Location',
+          label: 'label.location'.tr,
           field: 'location.nameCode',
           type: ColumnDataType.text,
         ),
         FilterColumn(
-          label: 'Store',
+          label: 'label.store'.tr,
           field: 'store.storeName',
           type: ColumnDataType.text,
         ),
         FilterColumn(
-          label: 'Gate Pass Date',
+          label: 'label.gpDate'.tr,
           field: 'gpDate',
           type: ColumnDataType.date,
         ),
         FilterColumn(
-          label: 'Created Date',
+          label: 'label.createdAt'.tr,
           field: 'createdAt',
           type: ColumnDataType.date,
         ),
       ],
       initialFilters: controller.activeFilters,
-      sortOptions: const [
-        SortOption(label: 'Gate Pass Number', value: 'gpNumber'),
-        SortOption(label: 'Gate Pass Date', value: 'gpDate'),
-        SortOption(label: 'Order Type', value: 'orderType'),
-        SortOption(label: 'Created Date', value: 'createdAt'),
-        SortOption(label: 'Status', value: 'status.codeValue'),
-        SortOption(label: 'Vendor', value: 'vendor.nameCode'),
-        SortOption(label: 'Location', value: 'location.nameCode'),
-        SortOption(label: 'Store', value: 'store.storeName'),
+      sortOptions: [
+        SortOption(label: 'label.gpNumber'.tr, value: 'gpNumber'),
+        SortOption(label: 'label.gpDate'.tr, value: 'gpDate'),
+        SortOption(label: 'label.orderType'.tr, value: 'orderType'),
+        SortOption(label: 'label.createdAt'.tr, value: 'createdAt'),
+        SortOption(label: 'label.status'.tr, value: 'status.codeValue'),
+        SortOption(label: 'label.vendor'.tr, value: 'vendor.nameCode'),
+        SortOption(label: 'label.location'.tr, value: 'location.nameCode'),
+        SortOption(label: 'label.store'.tr, value: 'store.storeName'),
       ],
       initialSortBy: controller.sortBy.value,
       initialSortOrder: controller.sortOrder.value,
@@ -269,7 +273,9 @@ class _GatePassCard extends StatelessWidget {
     final bg = isReturnable ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC);
     final textColor = isReturnable ? const Color(0xFF15803D) : const Color(0xFF475569);
     final dotColor = isReturnable ? const Color(0xFF22C55E) : const Color(0xFF94A3B8);
-    final label = isReturnable ? 'RETURNABLE' : 'NON-RETURNABLE';
+    final label = isReturnable
+        ? 'gatePass.returnable'.tr.toUpperCase()
+        : 'gatePass.nonReturnable'.tr.toUpperCase();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
@@ -315,7 +321,7 @@ class _GatePassCard extends StatelessWidget {
 
     final gpNoText = record.gpNumber != null && record.gpNumber!.isNotEmpty
         ? record.gpNumber!
-        : 'GATE PASS';
+        : 'gatePass.singular'.tr.toUpperCase();
 
     // Parse created / GP date
     String formattedDate = '';
@@ -336,10 +342,10 @@ class _GatePassCard extends StatelessWidget {
     // Format location
     final String locationText = record.locationNameCode != null && record.locationNameCode!.isNotEmpty
         ? record.locationNameCode!
-        : 'Location';
+        : 'label.location'.tr;
 
     // Order type
-    final String orderTypeText = record.orderType ?? 'Gate Pass';
+    final String orderTypeText = record.orderType ?? 'gatePass.singular'.tr;
 
     // Vendor Name
     final String vendorText = record.vendorNameCode ?? '—';
@@ -431,7 +437,7 @@ class _GatePassCard extends StatelessWidget {
                 child: Row(
                   children: [
                     Text(
-                      '$orderTypeText Gate Pass',
+                      '$orderTypeText ${'gatePass.singular'.tr}',
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF334155),
@@ -455,14 +461,14 @@ class _GatePassCard extends StatelessWidget {
                 }
               },
               itemBuilder: (context) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'view',
                   height: 38,
                   child: Row(
                     children: [
-                      Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF1D4ED8)),
-                      SizedBox(width: 8),
-                      Text('View Details', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      const Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF1D4ED8)),
+                      const SizedBox(width: 8),
+                      Text('buttons.viewDetails'.tr, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -501,7 +507,7 @@ class _GatePassCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _buildInfoColumn(
-                    label: 'LOCATION',
+                    label: 'label.location'.tr.toUpperCase(),
                     value: locationText,
                     icon: Icons.location_on_outlined,
                   ),
@@ -509,7 +515,7 @@ class _GatePassCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: _buildInfoColumn(
-                    label: 'STORE',
+                    label: 'label.store'.tr.toUpperCase(),
                     value: storeText,
                     icon: Icons.storefront_outlined,
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -524,7 +530,7 @@ class _GatePassCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _buildInfoColumn(
-                    label: 'DISPATCHED BY',
+                    label: 'gatePass.dispatchedBy'.tr.toUpperCase(),
                     value: dispatchByText,
                     icon: Icons.person_outline,
                   ),
@@ -533,7 +539,7 @@ class _GatePassCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: _buildInfoColumn(
-                      label: 'DISPATCH DATE',
+                      label: 'label.dispatchDate'.tr.toUpperCase(),
                       value: formattedDispatchDate,
                       icon: Icons.calendar_today_outlined,
                       crossAxisAlignment: CrossAxisAlignment.end,

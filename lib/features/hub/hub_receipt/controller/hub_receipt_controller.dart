@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:transportation/core/services/api/api_service.dart';
 import 'package:transportation/core/services/api/endpoints.dart';
 import 'package:transportation/core/utils/local_storage/storage_helper.dart';
+import 'package:transportation/core/utils/snackbar_helper.dart';
 
 import 'package:transportation/features/hub/hub_receipt/model/hub_receipt_model.dart';
 
@@ -142,8 +143,7 @@ class HubReceiptController extends GetxController {
 
   void search() async {
     if (selectedTripId.value.isEmpty) {
-      Get.snackbar('Error', 'Please select a Trip',
-          backgroundColor: Colors.red.withValues(alpha: 0.1));
+      SnackbarHelper.showError('Please select a Trip', title: 'Error');
       return;
     }
 
@@ -191,7 +191,7 @@ class HubReceiptController extends GetxController {
       }
     } catch (e) {
       debugPrint("Error searching GCs: $e");
-      Get.snackbar('Error', 'Failed to load items', backgroundColor: Colors.red.withValues(alpha: 0.1));
+      SnackbarHelper.showError('Failed to load items', title: 'Error');
     } finally {
       isLoading.value = false;
     }
@@ -227,15 +227,11 @@ class HubReceiptController extends GetxController {
       if (!selectedGhuIds.contains(item.id)) {
         selectedGhuIds.add(item.id!);
       }
-      Get.snackbar('Success', 'GHU Found and Matched: $code',
-          backgroundColor: Colors.green.withValues(alpha: 0.1),
-          snackPosition: SnackPosition.BOTTOM);
+      SnackbarHelper.showSuccess('GHU Found and Matched: $code', title: 'Success');
       ghuSearchController.clear();
       searchFilter.value = '';
     } else {
-      Get.snackbar('Not Found', 'GHU $code not found in eligible items',
-          backgroundColor: Colors.orange.withValues(alpha: 0.1),
-          snackPosition: SnackPosition.BOTTOM);
+      SnackbarHelper.showWarning('GHU $code not found in eligible items', title: 'Warning');
     }
   }
 
@@ -261,19 +257,16 @@ class HubReceiptController extends GetxController {
 
       final response = await _api.postJson(Endpoints.hubCnInvScan(), payload);
       if (response != null && response['status'] == 'success') {
-        Get.snackbar('Success', response['message'] ?? 'Items scanned successfully',
-            backgroundColor: Colors.green.withValues(alpha: 0.1));
+        SnackbarHelper.showSuccess(response['message'] ?? 'Items scanned successfully', title: 'Success');
         
         selectedGhuIds.clear();
         search();
       } else {
-        Get.snackbar('Error', response?['message'] ?? 'Failed to scan items',
-            backgroundColor: Colors.red.withValues(alpha: 0.1));
+        SnackbarHelper.showError(response?['message'] ?? 'Failed to scan items', title: 'Error');
       }
     } catch (e) {
       debugPrint("Error submitting bulk scan: $e");
-      Get.snackbar('Error', 'An error occurred during scan submission',
-          backgroundColor: Colors.red.withValues(alpha: 0.1));
+      SnackbarHelper.showError('An error occurred during scan submission', title: 'Error');
     } finally {
       isLoading.value = false;
     }
@@ -297,19 +290,16 @@ class HubReceiptController extends GetxController {
 
       final response = await _api.postJson(Endpoints.hubCnInvScan(), payload);
       if (response != null && response['status'] == 'success') {
-        Get.snackbar('Success', response['message'] ?? 'Item scanned successfully',
-            backgroundColor: Colors.green.withValues(alpha: 0.1));
+        SnackbarHelper.showSuccess(response['message'] ?? 'Item scanned successfully', title: 'Success');
         
         // Refresh the list to move item to Scanned section
         search();
       } else {
-        Get.snackbar('Error', response?['message'] ?? 'Failed to scan item',
-            backgroundColor: Colors.red.withValues(alpha: 0.1));
+        SnackbarHelper.showError(response?['message'] ?? 'Failed to scan item', title: 'Error');
       }
     } catch (e) {
       debugPrint("Error submitting scan: $e");
-      Get.snackbar('Error', 'An error occurred during scan submission',
-          backgroundColor: Colors.red.withValues(alpha: 0.1));
+      SnackbarHelper.showError('An error occurred during scan submission', title: 'Error');
     } finally {
       isScanning[item.id!] = false;
     }
@@ -336,16 +326,14 @@ class HubReceiptController extends GetxController {
       final response = await _api.postJson(Endpoints.hubCnInvDamage(), payload);
       if (response != null && response['status'] == 'success') {
         Get.back(); // Close dialog
-        Get.snackbar('Success', response['message'] ?? 'Damage marked successfully',
-            backgroundColor: Colors.green.withValues(alpha: 0.1));
+        SnackbarHelper.showSuccess(response['message'] ?? 'Damage marked successfully', title: 'Success');
         search(); // Refresh list
       } else {
-        Get.snackbar('Error', response?['message'] ?? 'Failed to mark damage',
-            backgroundColor: Colors.red.withValues(alpha: 0.1));
+        SnackbarHelper.showError(response?['message'] ?? 'Failed to mark damage', title: 'Error');
       }
     } catch (e) {
       debugPrint("Error marking damage: $e");
-      Get.snackbar('Error', 'An error occurred', backgroundColor: Colors.red.withValues(alpha: 0.1));
+      SnackbarHelper.showError('An error occurred', title: 'Error');
     } finally {
       isLoading.value = false;
     }
@@ -382,8 +370,7 @@ class HubReceiptController extends GetxController {
 
       final response = await _api.postJson(Endpoints.hubReceiptReceipt(), payload);
       if (response != null && response['status'] == 'success') {
-        Get.snackbar('Success', response['message'] ?? 'Receipt submitted successfully',
-            backgroundColor: Colors.green.withValues(alpha: 0.1));
+        SnackbarHelper.showSuccess(response['message'] ?? 'Receipt submitted successfully', title: 'Success');
         
         // Clear everything and reset
         clearFilters();
@@ -391,13 +378,11 @@ class HubReceiptController extends GetxController {
         scannedItems.clear();
         matchedGhus.clear();
       } else {
-        Get.snackbar('Error', response?['message'] ?? 'Failed to submit receipt',
-            backgroundColor: Colors.red.withValues(alpha: 0.1));
+        SnackbarHelper.showError(response?['message'] ?? 'Failed to submit receipt', title: 'Error');
       }
     } catch (e) {
       debugPrint("Error submitting receipt: $e");
-      Get.snackbar('Error', 'An error occurred during submission',
-          backgroundColor: Colors.red.withValues(alpha: 0.1));
+      SnackbarHelper.showError('An error occurred during submission', title: 'Error');
     } finally {
       isLoading.value = false;
     }
